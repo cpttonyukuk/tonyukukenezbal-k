@@ -6,13 +6,21 @@
   <title>Enez Balık Tutma Oyunu</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1e2d; font-family: system-ui, sans-serif; }
-    #hud { position: fixed; top: 12px; left: 12px; color: #fff; background: rgba(0,0,0,0.4); padding: 8px 12px; border-radius: 8px; }
+    #hud { position: fixed; top: 12px; left: 12px; color: #fff; background: rgba(0,0,0,0.45); padding: 8px 12px; border-radius: 8px; font-size: 14px; z-index: 2; }
+    #locs { position: fixed; bottom: 12px; left: 0; right: 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 8px; z-index: 2; }
+    #locs button { font: 14px system-ui, sans-serif; padding: 8px 12px; border: 0; border-radius: 8px; background: rgba(0,0,0,0.55); color: #fff; cursor: pointer; }
+    .lbl { position: fixed; left: 0; top: 0; color: #fff; background: rgba(0,0,0,0.5); padding: 2px 6px; border-radius: 4px; font-size: 12px; pointer-events: none; white-space: nowrap; transform-origin: 0 0; z-index: 1; }
   </style>
 </head>
 <body>
-  <div id="hud">Enez Limanı — iskelet sürüm</div>
+  <div id="hud">Enez Haritası — başlatılıyor</div>
   <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
   </script>
   <script type="module" src="src/main.js"></script>
 </body>
