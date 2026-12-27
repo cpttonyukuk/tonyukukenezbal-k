@@ -1,53 +1,53 @@
 import * as THREE from 'three';
-import { Sky } from 'three/addons/objects/Sky.js';
+import { loadAssets, A } from './materials.js';
+import { createSea } from './water.js';
+import { createFx } from './fx.js';
 import { createWorld, toXZ } from './world.js';
 import { registerHarbour, buildHarbour } from './harbour.js';
 import { createPlayer } from './player.js';
 import { initFishing } from './fishing.js';
-import { waterNormal } from './textures.js';
 
 const NEAR_LOCATION_M = 450;
 const UNLOCK_KEY = 'enez-balik-unlocked';
+const QKEY = 'enez-balik-grafik';
 const hud = document.getElementById('hud');
 const mobile = matchMedia('(pointer: coarse)').matches;
+const TEST = new URLSearchParams(location.search);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xa9c4d8, 1500, 16000);
-const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, 30000);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 2));
+scene.fog = new THREE.FogExp2(0x9fb3c8, 0.000125);
+const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.3, 26000);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.5;
+renderer.toneMappingExposure = 0.78;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-// Gökyüzü, güneş, yansıma
-const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(215));
-const sky = new Sky(); sky.scale.setScalar(25000);
-Object.entries({ turbidity: 1.6, rayleigh: 1.7, mieCoefficient: 0.004, mieDirectionalG: 0.8 }).forEach(([k, v]) => { sky.material.uniforms[k].value = v; });
-sky.material.uniforms.sunPosition.value.copy(sunDir);
-const envScene = new THREE.Scene(); envScene.add(sky);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 0.1, 30000).texture;
-scene.add(sky);
-const sun = new THREE.DirectionalLight(0xffe2ba, 5.4);
-sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
-scene.add(sun, sun.target);
+// Güneş yönü gökyüzü görüntüsünden ölçüldü
+const sunDir = new THREE.Vector3(0.553, 0.743, 0.377).normalize();
+const sun = new THREE.DirectionalLight(0xfff0d9, 3.9);
+sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 420 });
+sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xc4d6ee, 0xb3a283, 1.15));
+const sx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(), sy = new THREE.Vector3().crossVectors(sunDir, sx);
 
-// Deniz
-const wn = waterNormal(); wn.repeat.setScalar(2600);
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(50000, 50000), new THREE.MeshStandardMaterial({ color: 0x0e3a4c, roughness: 0.16, metalness: 0.05, normalMap: wn, normalScale: new THREE.Vector2(0.38, 0.38) }));
-sea.rotation.x = -Math.PI / 2; sea.receiveShadow = true; scene.add(sea);
+// Ufuktaki dağ siluetleri (Semadirek güneybatıda, Trakya kıyısı kuzeybatıda)
+function mountains() {
+  const mk = (az0, az1, h, seed, col) => { const n = 90, P = [], I = [], R = 21000; for (let i = 0; i <= n; i++) { const a = THREE.MathUtils.degToRad(az0 + ((az1 - az0) * i) / n), t = i / n, e = Math.sin(t * Math.PI) ** 0.7, y = h * e * (0.55 + 0.3 * Math.sin(t * 9 + seed) + 0.15 * Math.sin(t * 27 + seed * 3) + 0.06 * Math.sin(t * 71)); P.push(Math.sin(a) * R, -60, -Math.cos(a) * R, Math.sin(a) * R, Math.max(0, y), -Math.cos(a) * R); if (i < n) { const b = i * 2; I.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, fog: false })); };
+  const g = new THREE.Group(); g.add(mk(214, 236, 820, 1.4, 0x4d6286), mk(272, 352, 560, 2.2, 0x5a7096), mk(296, 338, 780, 4.1, 0x657ba0)); scene.add(g); return g;
+}
 
 const unlocked = new Set();
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* depolama yok */ } } };
 
 async function load() {
-  hud.textContent = 'Harita yükleniyor…';
+  hud.textContent = 'Yükleniyor…';
+  await loadAssets((p) => { hud.textContent = `Yükleniyor… %${Math.round(p * 100)}`; });
+  scene.background = A.sky; A.sky.mapping = THREE.EquirectangularReflectionMapping; scene.backgroundIntensity = 1.25;
+  scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(A.env).texture;
+  const hills = mountains(), sea = createSea(scene, sunDir, mobile ? 512 : 1024);
   const [map, locFile, fishData] = await Promise.all(['enez-map', 'locations', 'fish'].map(async (n) => {
     const r = await fetch(`data/${n}.json?v=${window.ENEZ_V || ''}`); if (!r.ok) throw new Error(`${n}.json alınamadı`); return r.json();
   }));
@@ -55,7 +55,7 @@ async function load() {
   const saved = store.get(UNLOCK_KEY);
   (Array.isArray(saved) ? saved : locs.filter((l) => l.unlockedByDefault).map((l) => l.id)).forEach((i) => unlocked.add(i));
 
-  const world = createWorld(scene, map);
+  const world = createWorld(scene, map); world.onShore = sea.setShore;
   const ring = registerHarbour(world);
   const harbour = buildHarbour(scene, world, ring);
   const player = createPlayer({ THREE, scene, camera, renderer, world });
@@ -91,13 +91,31 @@ async function load() {
       const n = by.find((b) => unlocked.has(b[1].l.id) && b[0] < NEAR_LOCATION_M);
       if ((n ? n[1].l : null) !== here) setHere(n ? n[1].l : null);
     }
-    wn.offset.set(t * 0.035, t * 0.02);
+    sea.material.uniforms.time.value = t; sea.tick += 1; world.updateGrass(p.x, p.z);
     const y = world.height(p.x, p.z);
-    sun.target.position.set(p.x, y, p.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 200);
-    sky.position.set(p.x, 0, p.z);
+    // gölge haritasını piksel ızgarasına oturt (titremesin)
+    const tx = 120 / sun.shadow.mapSize.x, c = new THREE.Vector3(p.x, y, p.z), f = player.getForward(); c.addScaledVector(f, 22);
+    const u = Math.round(c.dot(sx) / tx) * tx, v = Math.round(c.dot(sy) / tx) * tx; c.copy(sx).multiplyScalar(u).addScaledVector(sy, v).addScaledVector(sunDir, new THREE.Vector3(p.x, y, p.z).dot(sunDir));
+    sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 200); hills.position.set(p.x, 0, p.z); sea.position.set(p.x, 0, p.z);
   };
-  window.__enez = { step, camera, renderer, scene, player, world, fishing, draw: () => renderer.render(scene, camera) };
+  // Grafik kalitesi: otomatik ölçülür, düğmeyle değiştirilir
+  let fx = null, q = 0; const NAMES = ['Düşük', 'Orta', 'Yüksek'], gq = document.createElement('button'); gq.id = 'gq'; document.body.appendChild(gq);
+  const cards = () => { const l = []; scene.traverse((o) => { if (o.userData.cards) l.push(o); }); return l; };
+  const setQ = (n) => {
+    q = n; gq.textContent = `Grafik: ${NAMES[n]}`; renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.25, 1.75][n])); renderer.setSize(innerWidth, innerHeight);
+    const ms = [1024, 2048, 4096][n]; if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.setScalar(ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    sea.setMirror(n > 0); world.grass.visible = n > 0; sea.hideInMirror = [world.grass]; if (n > 0 && !fx) fx = createFx(renderer, scene, camera); if (fx) { fx.ao.enabled = n > 1; fx.resize(); }
+  };
+  gq.addEventListener('click', () => { gq.blur(); setQ((q + 1) % 3); store.set(QKEY, q); });
+  const sq = store.get(QKEY); setQ(TEST.has('q') ? +TEST.get('q') : [0, 1, 2].includes(sq) ? sq : mobile ? 0 : 2);
+  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setQ(q); });
+  const draw = () => { if (q > 0) { fx.noAO.length = 0; fx.noAO.push(...cards()); fx.render(); } else renderer.render(scene, camera); };
+  window.__enez = { step, camera, renderer, scene, player, world, fishing, draw, setQ, sea };
   if (new URLSearchParams(location.search).has('test')) { step(0.016); window.__enez.ready = true; return; }
-  renderer.setAnimationLoop((now) => { const dt = Math.min((now - last) / 1000, 0.05); last = now; step(dt); renderer.render(scene, camera); });
+  let acc = 0, cnt = 0, warm = 0;
+  renderer.setAnimationLoop((now) => {
+    const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now; step(dt); draw();
+    if (![0, 1, 2].includes(store.get(QKEY)) && q > 0 && !document.hidden && raw < 1000 && ++warm > 60) { acc += raw; if (++cnt === 90) { if (acc / cnt > 30) setQ(q - 1); acc = cnt = warm = 0; } }
+  });
 }
 load().catch((e) => { console.error(e); hud.textContent = `Hata: ${e.message}`; });

@@ -19,6 +19,7 @@
     canvas { touch-action: none; display: block; }
     #hint { position: fixed; top: 46px; left: 12px; color: #fff; background: rgba(0,0,0,0.35); padding: 4px 8px; border-radius: 6px; font-size: 12px; z-index: 2; }
     #joy { position: fixed; left: 16px; bottom: 70px; width: 120px; height: 120px; border-radius: 60px; background: rgba(255,255,255,0.18); touch-action: none; z-index: 2; }
+    #gq { position: fixed; right: 12px; bottom: 20px; font: 12px system-ui, sans-serif; padding: 6px 10px; border: 0; border-radius: 8px; background: rgba(0,0,0,0.5); color: #fff; cursor: pointer; z-index: 3; }
     @media (pointer: fine) { #joy { display: none; } }
     @media (pointer: coarse) { #hint { display: none; } }
     #joy-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 25px; background: rgba(255,255,255,0.55); }
@@ -33,17 +34,21 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-        "./src/main.js": "./src/main.js?v=20261227f",
-        "./src/world.js": "./src/world.js?v=20261227f",
-        "./src/harbour.js": "./src/harbour.js?v=20261227f",
-        "./src/player.js": "./src/player.js?v=20261227f",
-        "./src/fishing.js": "./src/fishing.js?v=20261227f",
-        "./src/textures.js": "./src/textures.js?v=20261227f"
+        "./src/main.js": "./src/main.js?v=20261227k",
+        "./src/world.js": "./src/world.js?v=20261227k",
+        "./src/harbour.js": "./src/harbour.js?v=20261227k",
+        "./src/player.js": "./src/player.js?v=20261227k",
+        "./src/fishing.js": "./src/fishing.js?v=20261227k",
+        "./src/textures.js": "./src/textures.js?v=20261227k",
+        "./src/materials.js": "./src/materials.js?v=20261227k",
+        "./src/boats.js": "./src/boats.js?v=20261227k",
+        "./src/water.js": "./src/water.js?v=20261227k",
+        "./src/fx.js": "./src/fx.js?v=20261227k"
       }
     }
   </script>
   <script type="module">
-    window.ENEZ_V = '20261227f'; // yeni sürümde importmap ile birlikte artır (önbellek)
+    window.ENEZ_V = '20261227k'; // yeni sürümde importmap ile birlikte artır (önbellek)
     // Hata ayıklama: modül yüklenemezse hatayı ekranda göster
     const showErr = (e) => {
       const el = document.getElementById('hud');
@@ -53,6 +58,6 @@
     window.addEventListener('unhandledrejection', showErr);
     import('./src/main.js').catch(showErr);
   </script>
-  <div id="credit" style="position:fixed;right:8px;bottom:2px;font-size:10px;color:#fff;opacity:.75;z-index:2">Harita: © OpenStreetMap katkıcıları · Yükseklik: Copernicus DEM · Referans: S. Şahin (CC BY 3.0)</div>
+  <div id="credit" style="position:fixed;right:8px;bottom:2px;font-size:10px;color:#fff;opacity:.75;z-index:2">Harita: © OpenStreetMap katkıcıları · Yükseklik: Copernicus DEM · Referans: S. Şahin (CC BY 3.0) · Doku: Poly Haven (CC0)</div>
 </body>
 </html>
