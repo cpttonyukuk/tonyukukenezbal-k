@@ -3,48 +3,60 @@
 
 const WALK_SPEED = 6; // m/s
 const TURN_SPEED = 10;
-const WATER_BLOCK = 0.3; // bu yüksekliğin altı su: karakter giremez
+const RUN_SPEED = 14; // Shift
 const JOY_R = 50;
 
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createPlayer({ THREE, scene, camera, renderer, sample, toLonLat, start }) {
+export function createPlayer({ THREE, scene, camera, renderer, world }) {
   const root = new THREE.Group();
   scene.add(root);
 
   const mat = {
-    shirt: new THREE.MeshLambertMaterial({ color: 0x2563eb }),
-    pants: new THREE.MeshLambertMaterial({ color: 0x1f2937 }),
-    skin: new THREE.MeshLambertMaterial({ color: 0xd6a87c }),
-    hat: new THREE.MeshLambertMaterial({ color: 0xa16207 }),
-    rod: new THREE.MeshLambertMaterial({ color: 0x8b5e34 }),
+    shirt: new THREE.MeshStandardMaterial({ color: 0x3b5468, roughness: 0.9 }),
+    pants: new THREE.MeshStandardMaterial({ color: 0x3a3a35, roughness: 0.95 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xd6a87c }),
+    hat: new THREE.MeshStandardMaterial({ color: 0xa16207 }),
+    rod: new THREE.MeshStandardMaterial({ color: 0x8b5e34 }),
   };
 
   const addPart = (geo, m, x, y, z) => {
     const mesh = new THREE.Mesh(geo, m);
     mesh.position.set(x, y, z);
+    mesh.castShadow = true;
     root.add(mesh);
     return mesh;
   };
-  addPart(new THREE.BoxGeometry(0.5, 0.7, 0.3), mat.shirt, 0, 1.15, 0); // gövde
-  addPart(new THREE.BoxGeometry(0.3, 0.3, 0.3), mat.skin, 0, 1.7, 0); // kafa
-  addPart(new THREE.BoxGeometry(0.36, 0.08, 0.36), mat.hat, 0, 1.9, 0); // şapka
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 1 });
+  const vest = new THREE.MeshStandardMaterial({ color: 0x6d6a45, roughness: 1 });
+  addPart(new THREE.CapsuleGeometry(0.2, 0.34, 6, 14), mat.shirt, 0, 1.18, 0).scale.set(1.12, 1, 0.72); // gövde
+  addPart(new THREE.CapsuleGeometry(0.21, 0.26, 6, 14), vest, 0, 1.18, 0).scale.set(1.14, 1, 0.74); // balıkçı yeleği
+  addPart(new THREE.SphereGeometry(0.19, 14, 10), mat.pants, 0, 0.88, 0).scale.set(1.05, 0.7, 0.75); // kalça
+  addPart(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), mat.skin, 0, 1.52, 0); // boyun
+  addPart(new THREE.SphereGeometry(0.12, 18, 14), mat.skin, 0, 1.66, 0).scale.set(0.9, 1.15, 1); // baş
+  addPart(new THREE.SphereGeometry(0.125, 14, 10, 0, 6.3, 0, 1.9), dark, 0, 1.68, 0.018).scale.set(0.95, 1.1, 1); // saç
+  addPart(new THREE.CylinderGeometry(0.125, 0.135, 0.09, 18), mat.hat, 0, 1.755, 0); // şapka
+  addPart(new THREE.CylinderGeometry(0.22, 0.24, 0.02, 22), mat.hat, 0, 1.715, 0);
 
   // Uzuvlar: pivot üst uçta, kol/bacak aşağı doğru uzanır
   const limb = (w, len, m, x, y) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, len, w), m);
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(w / 2, len - w, 4, 10), m);
     mesh.position.y = -len / 2;
+    mesh.castShadow = true;
     pivot.add(mesh);
     root.add(pivot);
     return pivot;
   };
-  const legL = limb(0.18, 0.8, mat.pants, -0.13, 0.8);
-  const legR = limb(0.18, 0.8, mat.pants, 0.13, 0.8);
-  const armL = limb(0.16, 0.65, mat.shirt, -0.33, 1.45);
-  const armR = limb(0.16, 0.65, mat.shirt, 0.33, 1.45);
+  const legL = limb(0.16, 0.86, mat.pants, -0.1, 0.9);
+  const legR = limb(0.16, 0.86, mat.pants, 0.1, 0.9);
+  const armL = limb(0.11, 0.62, mat.shirt, -0.26, 1.42);
+  const armR = limb(0.11, 0.62, mat.shirt, 0.26, 1.42);
+  for (const [p, r, y, m, sz] of [[legL, 0.09, -0.85, dark, 1.6], [legR, 0.09, -0.85, dark, 1.6], [armL, 0.055, -0.62, mat.skin, 1], [armR, 0.055, -0.62, mat.skin, 1]]) {
+    const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), m); o.position.set(0, y, sz > 1 ? -0.05 : 0); o.scale.z = sz; o.castShadow = true; p.add(o);
+  }
   const hand = new THREE.Object3D();
   hand.position.y = -0.65;
   armR.add(hand);
@@ -53,16 +65,17 @@ export function createPlayer({ THREE, scene, camera, renderer, sample, toLonLat,
   const rod = new THREE.Group();
   rod.rotation.order = 'YXZ';
   scene.add(rod);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 6), mat.rod);
-  pole.position.y = 0.8;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.018, 2.8, 8), mat.rod);
+  pole.position.y = 1.2;
+  pole.castShadow = true;
   rod.add(pole);
   const tip = new THREE.Object3D();
-  tip.position.y = 1.6;
+  tip.position.y = 2.6;
   rod.add(tip);
 
   const s = {
-    x: start.x,
-    z: start.z,
+    x: 0,
+    z: 0,
     yaw: 0,
     fishing: false,
     bite: false,
@@ -73,13 +86,14 @@ export function createPlayer({ THREE, scene, camera, renderer, sample, toLonLat,
   };
   let t = 0;
   let camYaw = 0;
-  let camPitch = 0.4;
-  let camDist = 7;
+  let camPitch = 0.24;
+  let camDist = 5.5;
 
   // Klavye
   const keys = {};
   window.addEventListener('keydown', (e) => { keys[e.code] = true; });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
   // Sanal joystick (dokunmatik)
   const joy = { x: 0, y: 0 };
@@ -130,7 +144,7 @@ export function createPlayer({ THREE, scene, camera, renderer, sample, toLonLat,
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     camYaw -= dx * 0.006;
-    camPitch = clamp(camPitch + dy * 0.004, 0.15, 1.3);
+    camPitch = clamp(camPitch + dy * 0.004, -0.05, 1.3);
     drag.x = e.clientX;
     drag.y = e.clientY;
   });
@@ -141,14 +155,8 @@ export function createPlayer({ THREE, scene, camera, renderer, sample, toLonLat,
 
   camYaw = s.yaw;
 
-  const isWater = (x, z) => {
-    const [lon, lat] = toLonLat(x, z);
-    return sample(lon, lat) <= WATER_BLOCK;
-  };
-  const groundAt = (x, z) => {
-    const [lon, lat] = toLonLat(x, z);
-    return Math.max(sample(lon, lat), 0);
-  };
+  const isWater = (x, z) => world.isWater(x, z) || world.blocked(x, z);
+  const groundAt = (x, z) => Math.max(world.height(x, z), 0);
 
   function update(dt) {
     t += dt;
@@ -166,7 +174,7 @@ export function createPlayer({ THREE, scene, camera, renderer, sample, toLonLat,
     if (moving) {
       const ndx = dx / len, ndz = dz / len;
       s.yaw += wrap(Math.atan2(-ndx, -ndz) - s.yaw) * Math.min(1, TURN_SPEED * dt);
-      const step = WALK_SPEED * dt * Math.min(len, 1);
+      const step = (keys.ShiftLeft || keys.ShiftRight ? RUN_SPEED : WALK_SPEED) * dt * Math.min(len, 1);
       const nx = s.x + ndx * step;
       const nz = s.z + ndz * step;
       if (!isWater(nx, nz)) {
@@ -221,6 +229,7 @@ export function createPlayer({ THREE, scene, camera, renderer, sample, toLonLat,
       ty + sp * camDist,
       tz + Math.cos(camYaw) * cp * camDist
     );
+    camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.4);
     camera.lookAt(tx, ty, tz);
   }
 
@@ -236,9 +245,10 @@ export function createPlayer({ THREE, scene, camera, renderer, sample, toLonLat,
       rod.updateMatrixWorld(true);
       return tip.getWorldPosition(out);
     },
-    setPosition(x, z) {
+    setPosition(x, z, yaw = s.yaw) {
       s.x = x;
       s.z = z;
+      s.yaw = yaw;
       camYaw = s.yaw;
     },
     cast() {

@@ -98,6 +98,32 @@ def fetch_patches():
     return out
 
 
+def simplify(pts, tol_m):
+    """Douglas-Peucker: tol_m metreden küçük sapmaları at, 5 haneye (~1 m) yuvarla."""
+    k = 111320 * math.cos(math.radians(40.72))
+    xy = [(p[0] * k, p[1] * 110574) for p in pts]
+    keep = {0, len(pts) - 1}
+    if len(pts) > 3 and pts[0] == pts[-1]:
+        keep.add(max(range(len(xy)), key=lambda i: math.dist(xy[i], xy[0])))
+    order = sorted(keep)
+    stack = list(zip(order, order[1:]))
+    while stack:
+        a, b = stack.pop()
+        ax, ay = xy[a]
+        dx, dy = xy[b][0] - ax, xy[b][1] - ay
+        length = math.hypot(dx, dy)
+        best, bi = tol_m, None
+        for i in range(a + 1, b):
+            px, py = xy[i][0] - ax, xy[i][1] - ay
+            d = abs(px * dy - py * dx) / length if length else math.hypot(px, py)
+            if d > best:
+                best, bi = d, i
+        if bi is not None:
+            keep.add(bi)
+            stack += [(a, bi), (bi, b)]
+    return [[round(pts[i][0], 5), round(pts[i][1], 5)] for i in sorted(keep)]
+
+
 def fetch_osm():
     s, w, n, e = BBOX[1], BBOX[0], BBOX[3], BBOX[2]
     query = f"""[out:json][timeout:180];
@@ -140,6 +166,9 @@ out geom;"""
         else:
             kind = tags.get("natural") or tags.get("landuse")
             feats["areas"].append({"kind": kind, "pts": pts})
+    feats["roads"] = [simplify(p, 1.0) for p in feats["roads"]]
+    feats["water"] = [simplify(p, 2.0) for p in feats["water"]]
+    feats["areas"] = [{"kind": a["kind"], "pts": simplify(a["pts"], 6.0)} for a in feats["areas"]]
     return feats
 
 

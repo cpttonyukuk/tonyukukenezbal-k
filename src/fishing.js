@@ -2,8 +2,7 @@
 // Kurallar data/fish.json'dan okunur. Tutulan türler tarayıcıda saklanır.
 
 const PROGRESS_KEY = 'enez-balik-caught';
-const SEA_LEVEL_MAX = 0.5; // bu yüksekliğin altı deniz kabul edilir
-const CAST_DISTANCES = [80, 60, 100]; // karakterin baktığı yönde denize mesafe (m)
+const CAST_DISTANCES = [16, 22, 12, 30, 40]; // karakterin baktığı yönde denize mesafe (m)
 const BITE_WAIT = [3, 7]; // saniye
 const HOOK_WINDOW = 1.2; // saniye
 const REEL_TIME = 1.6; // saniye
@@ -21,7 +20,7 @@ const BAIT_NAMES = {
   'ekmek-hamuru': 'Ekmek hamuru',
 };
 
-export function initFishing({ THREE, scene, sample, toLonLat, fishData, locations, getLocation, player, unlock, setHud }) {
+export function initFishing({ THREE, scene, world, fishData, locations, getLocation, player, unlock, setHud }) {
   const fish = fishData.fish;
   const rigs = [...new Set(fish.map((f) => f.rig))];
   const baits = [...new Set(fish.flatMap((f) => f.baits))];
@@ -59,10 +58,7 @@ export function initFishing({ THREE, scene, sample, toLonLat, fishData, location
 
   const status = (text) => { statusEl.textContent = text; };
 
-  const isWater = (x, z) => {
-    const [lon, lat] = toLonLat(x, z);
-    return sample(lon, lat) <= SEA_LEVEL_MAX;
-  };
+  const isWater = (x, z) => world.isWater(x, z);
 
   const fishHere = (loc) => fish.filter((f) => f.locations.includes(loc.id));
 
@@ -157,12 +153,13 @@ export function initFishing({ THREE, scene, sample, toLonLat, fishData, location
     }
 
     bobber = new THREE.Mesh(
-      new THREE.SphereGeometry(0.35, 12, 8),
+      new THREE.SphereGeometry(0.16, 12, 8),
       new THREE.MeshBasicMaterial({ color: 0xef4444 })
     );
-    bobber.position.set(point.x, 0.5, point.z);
+    bobber.position.set(point.x, 0.1, point.z);
     scene.add(bobber);
     line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+    line.frustumCulled = false;
     scene.add(line);
 
     player.cast();
@@ -234,7 +231,7 @@ export function initFishing({ THREE, scene, sample, toLonLat, fishData, location
       bobber.position.x += (home.x - bobber.position.x) * dt * 2;
       bobber.position.z += (home.z - bobber.position.z) * dt * 2;
     }
-    let y = 0.5 + Math.sin(fishT * 2) * 0.08;
+    let y = 0.1 + Math.sin(fishT * 2) * 0.08;
     if (state === 'biting') y -= 0.4 + Math.abs(Math.sin(fishT * 14)) * 0.2;
     bobber.position.y = y;
 
@@ -248,7 +245,9 @@ export function initFishing({ THREE, scene, sample, toLonLat, fishData, location
     lineGeo.attributes.position.needsUpdate = true;
   }
 
+  for (const el of [rigSel, baitSel]) el.addEventListener('change', () => el.blur()); // klavye oyunda kalsın
   castBtn.addEventListener('click', () => {
+    castBtn.blur();
     if (state === 'idle') cast();
     else if (state === 'waiting') cancel('İptal edildi.');
     else if (state === 'biting') hook();
