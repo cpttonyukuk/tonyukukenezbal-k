@@ -9,6 +9,13 @@
     #hud { position: fixed; top: 12px; left: 12px; color: #fff; background: rgba(0,0,0,0.45); padding: 8px 12px; border-radius: 8px; font-size: 14px; z-index: 2; }
     #locs { position: fixed; bottom: 12px; left: 0; right: 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 8px; z-index: 2; }
     #locs button { font: 14px system-ui, sans-serif; padding: 8px 12px; border: 0; border-radius: 8px; background: rgba(0,0,0,0.55); color: #fff; cursor: pointer; }
+    #fish-panel { position: fixed; top: 12px; right: 12px; width: 230px; color: #fff; background: rgba(0,0,0,0.5); padding: 10px 12px; border-radius: 8px; font-size: 13px; z-index: 2; }
+    #fish-panel label { display: block; margin-bottom: 6px; }
+    #fish-panel select { width: 140px; float: right; }
+    #fish-panel button { margin-top: 6px; padding: 6px 12px; border: 0; border-radius: 6px; cursor: pointer; }
+    #fish-panel button:disabled { opacity: 0.5; cursor: default; }
+    #fp-status { margin-top: 8px; min-height: 2.4em; }
+    #fp-progress { margin-top: 8px; line-height: 1.5; }
     .lbl { position: fixed; left: 0; top: 0; color: #fff; background: rgba(0,0,0,0.5); padding: 2px 6px; border-radius: 4px; font-size: 12px; pointer-events: none; white-space: nowrap; transform-origin: 0 0; z-index: 1; }
   </style>
 </head>

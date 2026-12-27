@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { initFishing } from './fishing.js';
 
 // Harita verisi bir kez yüklenir (data/enez-map.json). Birim: metre.
 const CENTER_LAT = 40.725;
@@ -11,6 +12,9 @@ const DEFAULT_BUILDING_H = 6;
 
 const hud = document.getElementById('hud');
 const toXZ = (lon, lat) => [(lon - CENTER_LON) * M_LON, -(lat - CENTER_LAT) * M_LAT];
+const toLonLat = (x, z) => [CENTER_LON + x / M_LON, CENTER_LAT - z / M_LAT];
+let currentLocation = null;
+let onLocationSelected = () => {};
 
 // Sahne, kamera, render
 const scene = new THREE.Scene();
@@ -235,6 +239,8 @@ function addLocations(locs, sample) {
   }
 
   function flyTo(it) {
+    currentLocation = it.l;
+    onLocationSelected();
     controls.target.copy(it.target);
     camera.position.copy(it.target).add(new THREE.Vector3(0, 600, 900));
     controls.update();
@@ -254,6 +260,7 @@ function addLocations(locs, sample) {
   flyTo(start);
 
   return {
+    unlock,
     update() {
       for (const it of items) {
         const p = it.target.clone();
@@ -273,13 +280,15 @@ function addLocations(locs, sample) {
 
 async function load() {
   hud.textContent = 'Harita yükleniyor…';
-  const [mapRes, locRes] = await Promise.all([
+  const [mapRes, locRes, fishRes] = await Promise.all([
     fetch('data/enez-map.json'),
     fetch('data/locations.json'),
+    fetch('data/fish.json'),
   ]);
-  if (!mapRes.ok || !locRes.ok) throw new Error('veri alınamadı');
+  if (!mapRes.ok || !locRes.ok || !fishRes.ok) throw new Error('veri alınamadı');
   const map = await mapRes.json();
   const locs = (await locRes.json()).locations;
+  const fishData = await fishRes.json();
 
   const sample = makeSampler(map);
   scene.add(buildTerrain(map));
@@ -293,6 +302,20 @@ async function load() {
 
   loadUnlocked(locs);
   const markers = addLocations(locs, sample);
+  const fishing = initFishing({
+    THREE,
+    scene,
+    renderer,
+    toXZ,
+    toLonLat,
+    sample,
+    fishData,
+    locations: locs,
+    getLocation: () => currentLocation,
+    unlock: markers.unlock,
+    setHud: (t) => { hud.textContent = `Enez Haritası — ${t}`; },
+  });
+  onLocationSelected = () => fishing.onLocationChange();
 
   function animate() {
     requestAnimationFrame(animate);
