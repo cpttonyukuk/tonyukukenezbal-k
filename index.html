@@ -34,6 +34,15 @@
       }
     }
   </script>
-  <script type="module" src="src/main.js"></script>
+  <script type="module">
+    // Hata ayıklama: modül yüklenemezse hatayı ekranda göster
+    const showErr = (e) => {
+      const el = document.getElementById('hud');
+      if (el) el.textContent = 'Hata: ' + (e && (e.message || e.reason && e.reason.message) || e);
+    };
+    window.addEventListener('error', showErr);
+    window.addEventListener('unhandledrejection', showErr);
+    import('./src/main.js').catch(showErr);
+  </script>
 </body>
 </html>
