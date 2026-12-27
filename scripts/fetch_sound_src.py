@@ -6,7 +6,7 @@ import json, os, re, subprocess, sys, time
 import requests
 API = "https://commons.wikimedia.org/w/api.php"
 S = requests.Session(); S.headers["User-Agent"] = "enez-balik-oyunu/1.0 (https://github.com/cpttonyukuk/tonyukukenezbal-k)"
-Q = ["harbour sound", "harbor ambience", "seagulls sound", "herring gull call", "Larus michahellis", "yellow-legged gull", "sea waves sound", "waves beach recording", "waves pebbles", "water lapping", "boat engine sound", "fishing boat sound", "marsh birds sound", "reed warbler song", "Acrocephalus arundinaceus", "frogs croaking", "Pelophylax ridibundus", "wetland soundscape", "forest birds soundscape", "forest ambience", "cicadas sound", "wind trees sound", "nightingale song", "Fringilla coelebs song", "rope creaking", "cafe ambience", "splash water sound", "wind sound recording"]
+Q = ["gulls", "gull colony", "Larus", "seagull", "waves", "surf beach", "sea shore", "wavelets", "frogs", "frog chorus", "Pelophylax", "great reed warbler", "reedbed", "wetland", "forest birds", "dawn chorus", "woodland", "cicada", "cicadas", "crickets", "wind trees", "nightingale", "splash", "cafe", "restaurant ambience", "crowd talking", "boat motor", "sailing", "lapping"]
 
 
 def get(url, **kw):
@@ -34,9 +34,10 @@ if want:
     json.dump(cred, open("charsrc/ses.json", "w"), ensure_ascii=False, indent=1); sys.exit()
 seen = {}
 for q in Q:
-    for p in info(generator="search", gsrsearch=q + " filetype:audio", gsrnamespace=6, gsrlimit=20):
+    for p in info(generator="search", gsrsearch=q + " filetype:audio", gsrnamespace=6, gsrlimit=30):
         i = p["imageinfo"][0]; e = i["extmetadata"]; lic = e.get("LicenseShortName", {}).get("value", "")
         if p["title"] in seen or not re.search(r"public domain|CC0|CC BY|PD", lic, re.I) or re.search("NC|ND", lic): continue
+        if not 8 < float(i.get('duration') or 0) < 900: continue
         seen[p["title"]] = f'{q} | {p["title"]} | {lic} | {i.get("duration") or 0:.0f}s | {i["size"] // 1000}kB | {re.sub("<[^>]+>", "", e.get("ImageDescription", {}).get("value", ""))[:110].strip()}'.replace("\n", " ")
     time.sleep(1)
 open("charsrc/ses.txt", "w").write("\n".join(seen.values()))
