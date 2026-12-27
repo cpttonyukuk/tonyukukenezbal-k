@@ -3,7 +3,9 @@ import { M } from './materials.js';
 // Dünya: genel arazi + bulunulan konumun ayrıntılı parçası (kıyı maskesi, yol, bina, ağaç).
 const LAT0 = 40.725, LON0 = 26.15, M_LAT = 110574;
 const M_LON = 111320 * Math.cos((LAT0 * Math.PI) / 180);
-export const toXZ = (lon, lat) => [(lon - LON0) * M_LON, -(lat - LAT0) * M_LAT];
+// Başlangıç noktası Enez Limanı: büyük koordinatlar ekran kartında titreme yapıyor
+const X0 = (26.052922 - LON0) * M_LON, Z0 = -(40.696006 - LAT0) * M_LAT;
+export const toXZ = (lon, lat) => [(lon - LON0) * M_LON - X0, -(lat - LAT0) * M_LAT - Z0];
 export const QUAY_Y = 1.5;
 const SEG = 320; // ayrıntılı parça ızgarası (10 m)
 const MASK = 1600; // kıyı maskesi (~2 m)

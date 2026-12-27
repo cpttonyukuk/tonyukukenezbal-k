@@ -36,8 +36,8 @@ const sx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).
 
 // Ufuktaki dağ siluetleri (Semadirek güneybatıda, Trakya kıyısı kuzeybatıda)
 function mountains() {
-  const mk = (az0, az1, h, seed, col) => { const n = 90, P = [], I = [], R = 21000; for (let i = 0; i <= n; i++) { const a = THREE.MathUtils.degToRad(az0 + ((az1 - az0) * i) / n), t = i / n, e = Math.sin(t * Math.PI) ** 0.7, y = h * e * (0.55 + 0.3 * Math.sin(t * 9 + seed) + 0.15 * Math.sin(t * 27 + seed * 3) + 0.06 * Math.sin(t * 71)); P.push(Math.sin(a) * R, -60, -Math.cos(a) * R, Math.sin(a) * R, Math.max(0, y), -Math.cos(a) * R); if (i < n) { const b = i * 2; I.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, fog: false })); };
-  const g = new THREE.Group(); g.add(mk(214, 236, 820, 1.4, 0x4d6286), mk(272, 352, 560, 2.2, 0x5a7096), mk(296, 338, 780, 4.1, 0x657ba0)); scene.add(g); return g;
+  const mk = (az0, az1, h, seed, col, R = 21000) => { const n = 90, P = [], I = []; for (let i = 0; i <= n; i++) { const a = THREE.MathUtils.degToRad(az0 + ((az1 - az0) * i) / n), t = i / n, e = Math.sin(t * Math.PI) ** 0.7, y = h * e * (0.55 + 0.3 * Math.sin(t * 9 + seed) + 0.15 * Math.sin(t * 27 + seed * 3) + 0.06 * Math.sin(t * 71)); P.push(Math.sin(a) * R, -60, -Math.cos(a) * R, Math.sin(a) * R, Math.max(0, y), -Math.cos(a) * R); if (i < n) { const b = i * 2; I.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, fog: false })); };
+  const g = new THREE.Group(); g.add(mk(214, 236, 820, 1.4, 0x4d6286), mk(272, 352, 560, 2.2, 0x5a7096), mk(296, 338, 780 * 1.08, 4.1, 0x657ba0, 22800)); scene.add(g); return g;
 }
 
 const unlocked = new Set();

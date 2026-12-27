@@ -237,10 +237,10 @@ export function createPlayer({ scene, camera, renderer, world, gltf }) {
       at.lerp(new THREE.Vector3(s.x - Math.sin(s.yaw) * 0.25, s.y + (camera.aspect < 1 ? 1.35 : 1.12), s.z - Math.cos(s.yaw) * 0.25), k);
     }
     // vuruşu ve mücadeleyi yakından izle
-    s.zoom = damp(s.zoom || 0, s.show ? 0 : s.fight || s.lift ? 1 : s.bite ? 0.75 : s.target ? 0.55 : 0, 2.2, dt);
-    if (s.target && !s.show) { s.tp = s.tp || s.target.clone(); s.tp.lerp(s.target, 1 - Math.exp(-6 * dt)); } else if (s.zoom < 0.02) s.tp = null;
+    { const z = s.show ? 0 : s.fight || s.lift ? 1 : s.bite || s.target ? 0.6 : 0; s.zoom = damp(s.zoom || 0, z, 2.6, dt); if (Math.abs(s.zoom - z) < 0.004) s.zoom = z; }
+    if (s.target && !s.show) { s.tp = s.tp || s.target.clone().setY(0); const g = s.target.clone(); if (!s.fight) g.y = 0; s.tp.lerp(g, 1 - Math.exp(-6 * dt)); if (s.tp.distanceTo(g) < 0.03) s.tp.copy(g); } else if (s.zoom < 0.02) s.tp = null;
     if (s.tp && s.zoom > 0.01) { const v = s.tp.clone().sub(camera.position), w = at.clone().sub(camera.position); if (v.dot(w) > 0) at.copy(camera.position).add(w.normalize().lerp(v.normalize(), 0.45 * s.zoom)); }
-    const fov = 56 - 17 * s.zoom; if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    const fov = 56 - 17 * s.zoom; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     camera.lookAt(at);
   }
 
