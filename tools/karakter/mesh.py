@@ -130,7 +130,7 @@ def clothes(name,rel,o,mat):
             if len(s)==1: P.append(B[int(s[0])]);WW.append(W[int(s[0])])
             elif len(s)>=9:
                 i=list(map(int,s[:3]));w=np.array(list(map(float,s[3:6])));P.append(w@B[i]+np.array(list(map(float,s[6:9])))*sc);WW.append(np.clip(w,0,None)@W[i])
-        elif on: on=False
+        elif on and P: on=False
     V,T,F,FT,G=obj(d+o);assert len(P)==len(V),(name,len(P),len(V))
     WW=np.array(WW);WW/=WW.sum(1,keepdims=True)
     return Part(name,np.array(P),T,F,FT,WW,mat)

@@ -7,7 +7,7 @@ import { trawler, fishingBoat, dinghy, patrolBoat, car, cyl, add, rbox } from '.
 // Enez Limanı. Rıhtım ve mendirek hattı OSM kıyı çizgisinden, fener yerleri gerçek koordinatlardan;
 // yapıların ve teknelerin yerleri 2021-2026 basın ve Wikimedia Commons fotoğraflarına bakılarak ölçüldü.
 const [OX, OZ] = toXZ(26.0525, 40.6965);
-const P = (px, py) => [OX + (px - 650) / 1.1, OZ + (py - 650) / 1.1]; // plan pikseli -> dünya
+export const P = (px, py) => [OX + (px - 650) / 1.1, OZ + (py - 650) / 1.1]; // plan pikseli -> dünya
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
 
 // Kıyı çizgisinin liman bölümünü beton alan olarak kaydeder (arazi kurulmadan önce çağrılır)

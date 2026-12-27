@@ -3,7 +3,8 @@ import { loadAssets, A } from './materials.js';
 import { createSea } from './water.js';
 import { createFx } from './fx.js';
 import { createWorld, toXZ } from './world.js';
-import { registerHarbour, buildHarbour } from './harbour.js';
+import { registerHarbour, buildHarbour, P } from './harbour.js';
+import { createNpcs } from './npc.js';
 import { createPlayer, loadCharacter } from './player.js';
 import { initFishing } from './fishing.js';
 import { createSound } from './sound.js';
@@ -84,9 +85,11 @@ async function load() {
   refresh();
   go(items.find((i) => unlocked.has(i.l.id)) || items[0]);
 
+  // insanlar oyunu bekletmeden arkadan yüklenir
+  let npcs = null; const chrG = await chr, npcReady = createNpcs({ scene, world, gltf: chrG, P, sound, mobile }).then((n) => { npcs = n; window.__enez.npcs = n; sea.hideInMirror = [world.grass, n.group]; }).catch((e) => console.warn('İnsanlar yüklenemedi', e));
   let t = 0, last = performance.now();
   const step = (dt) => {
-    t += dt; player.update(dt); fishing.update(dt); harbour.update(t); sound.scene(world.current()); sound.update(dt, player.getPosition(), player.state.v, player.state.reel);
+    t += dt; player.update(dt); fishing.update(dt); harbour.update(t); if (npcs) npcs.update(t, dt, player.getPosition()); sound.scene(world.current()); sound.update(dt, player.getPosition(), player.state.v, player.state.reel);
     const p = player.getPosition();
     if (!fishing.isBusy()) {
       const by = items.map((i) => [Math.hypot(p.x - i.x, p.z - i.z), i]).sort((a, b) => a[0] - b[0]);
@@ -108,13 +111,13 @@ async function load() {
   const setQ = (n) => {
     q = n; gq.textContent = `Grafik: ${NAMES[n]}`; renderer.setPixelRatio(Math.min(devicePixelRatio, [1, 1.25, 1.75][n])); renderer.setSize(innerWidth, innerHeight);
     const ms = [1024, 2048, 4096][n]; if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.setScalar(ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    sea.setMirror(n > 0); world.grass.visible = n > 0; sea.hideInMirror = [world.grass]; if (n > 0 && !fx) fx = createFx(renderer, scene, camera); if (fx) { fx.ao.enabled = n > 1; fx.resize(); }
+    sea.setMirror(n > 0); world.grass.visible = n > 0; sea.hideInMirror = npcs ? [world.grass, npcs.group] : [world.grass]; if (n > 0 && !fx) fx = createFx(renderer, scene, camera); if (fx) { fx.ao.enabled = n > 1; fx.resize(); }
   };
   gq.addEventListener('click', () => { gq.blur(); setQ((q + 1) % 3); store.set(QKEY, q); });
   const sq = store.get(QKEY); setQ(TEST.has('q') ? +TEST.get('q') : [0, 1, 2].includes(sq) ? sq : mobile ? 0 : 2);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setQ(q); });
   const draw = () => { if (q > 0) { fx.noAO.length = 0; fx.noAO.push(...cards()); fx.render(); } else renderer.render(scene, camera); };
-  window.__enez = { step, camera, renderer, scene, player, world, fishing, draw, setQ, sea, sound };
+  window.__enez = { step, camera, renderer, scene, player, world, fishing, draw, setQ, sea, sound, npcReady };
   if (new URLSearchParams(location.search).has('test')) { step(0.016); window.__enez.ready = true; return; }
   // Gerçek çizim süresi (ms): tarayıcı sekmeyi yavaşlatıyorsa kaliteyi boşuna düşürme
   const gl = renderer.getContext(), px = new Uint8Array(4), cost = () => { const t = performance.now(); for (let i = 0; i < 4; i++) { sea.tick += 1; draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t) / 4; };
