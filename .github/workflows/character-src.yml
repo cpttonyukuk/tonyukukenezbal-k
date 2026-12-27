@@ -6,6 +6,9 @@ on:
       parts:
         description: "Çıkarılacak parçalar (boşlukla ayrılır; boş = katalog)"
         default: ""
+      kind:
+        description: "karakter ya da balik"
+        default: "karakter"
 
 permissions:
   contents: write
@@ -21,7 +24,7 @@ jobs:
       - run: pip install requests pillow
       - env:
           PARTS: ${{ inputs.parts }}
-        run: python scripts/fetch_character_src.py $PARTS
+        run: if [ "${{ inputs.kind }}" = "balik" ]; then python scripts/fetch_fish_src.py "$PARTS"; else python scripts/fetch_character_src.py $PARTS; fi
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
