@@ -20,6 +20,20 @@
     #hint { position: fixed; top: 46px; left: 12px; color: #fff; background: rgba(0,0,0,0.35); padding: 4px 8px; border-radius: 6px; font-size: 12px; z-index: 2; }
     #joy { position: fixed; left: 16px; bottom: 70px; width: 120px; height: 120px; border-radius: 60px; background: rgba(255,255,255,0.18); touch-action: none; z-index: 2; }
     #gq { position: fixed; right: 12px; bottom: 20px; font: 12px system-ui, sans-serif; padding: 6px 10px; border: 0; border-radius: 8px; background: rgba(0,0,0,0.5); color: #fff; cursor: pointer; z-index: 3; }
+    @media (pointer: coarse), (max-width: 700px) {
+      #hud { top: 8px; left: 8px; font-size: 12px; padding: 6px 9px; }
+      #gq { top: 44px; left: 8px; right: auto; bottom: auto; }
+      #fish-panel { top: 8px; right: 8px; width: 172px; padding: 8px; font-size: 12px; }
+      #fish-panel select { width: 112px; font-size: 12px; }
+      #fish-panel button { width: 100%; padding: 11px; font-size: 15px; font-weight: 600; }
+      #fp-status { margin-top: 6px; min-height: 1.4em; }
+      #fp-progress { margin-top: 4px; line-height: 1.35; }
+      #locs { left: 8px; right: 8px; bottom: 18px; padding: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+      #locs button { flex: none; font-size: 12px; padding: 9px 11px; }
+      #joy { bottom: 66px; }
+      #credit { font-size: 7px !important; left: 8px; right: 8px !important; white-space: nowrap; overflow: hidden; }
+    }
+    body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     @media (pointer: fine) { #joy { display: none; } }
     @media (pointer: coarse) { #hint { display: none; } }
     #joy-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 25px; background: rgba(255,255,255,0.55); }
@@ -34,21 +48,21 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-        "./src/main.js": "./src/main.js?v=20261227l",
-        "./src/world.js": "./src/world.js?v=20261227l",
-        "./src/harbour.js": "./src/harbour.js?v=20261227l",
-        "./src/player.js": "./src/player.js?v=20261227l",
-        "./src/fishing.js": "./src/fishing.js?v=20261227l",
-        "./src/textures.js": "./src/textures.js?v=20261227l",
-        "./src/materials.js": "./src/materials.js?v=20261227l",
-        "./src/boats.js": "./src/boats.js?v=20261227l",
-        "./src/water.js": "./src/water.js?v=20261227l",
-        "./src/fx.js": "./src/fx.js?v=20261227l"
+        "./src/main.js": "./src/main.js?v=20261227m",
+        "./src/world.js": "./src/world.js?v=20261227m",
+        "./src/harbour.js": "./src/harbour.js?v=20261227m",
+        "./src/player.js": "./src/player.js?v=20261227m",
+        "./src/fishing.js": "./src/fishing.js?v=20261227m",
+        "./src/textures.js": "./src/textures.js?v=20261227m",
+        "./src/materials.js": "./src/materials.js?v=20261227m",
+        "./src/boats.js": "./src/boats.js?v=20261227m",
+        "./src/water.js": "./src/water.js?v=20261227m",
+        "./src/fx.js": "./src/fx.js?v=20261227m"
       }
     }
   </script>
   <script type="module">
-    window.ENEZ_V = '20261227l'; // yeni sürümde importmap ile birlikte artır (önbellek)
+    window.ENEZ_V = '20261227m'; // yeni sürümde importmap ile birlikte artır (önbellek)
     // Hata ayıklama: modül yüklenemezse hatayı ekranda göster
     const showErr = (e) => {
       const el = document.getElementById('hud');

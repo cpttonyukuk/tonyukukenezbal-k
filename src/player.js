@@ -174,7 +174,7 @@ export function createPlayer({ THREE, scene, camera, renderer, world }) {
     if (moving) {
       const ndx = dx / len, ndz = dz / len;
       s.yaw += wrap(Math.atan2(-ndx, -ndz) - s.yaw) * Math.min(1, TURN_SPEED * dt);
-      const step = (keys.ShiftLeft || keys.ShiftRight ? RUN_SPEED : WALK_SPEED) * dt * Math.min(len, 1);
+      const step = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.96 ? RUN_SPEED : WALK_SPEED) * dt * Math.min(len, 1);
       const nx = s.x + ndx * step;
       const nz = s.z + ndz * step;
       if (!isWater(nx, nz)) {
