@@ -123,6 +123,7 @@ export function createWorld(scene, map) {
     // arazi türü
     g.globalAlpha = 1; g.clearRect(0, 0, MASK, MASK);
     for (const a of areas) { const k = KINDS.indexOf(a.kind); if (k < 0) continue; g.fillStyle = `rgb(${(k + 1) * 20},0,0)`; path(a.pts); g.fill(); }
+    g.strokeStyle = '#000'; g.lineWidth = 6; g.lineJoin = 'round'; for (const rd of roads) { path(rd); g.stroke(); } // yolda ağaç/çalı bitmesin
     d = g.getImageData(0, 0, MASK, MASK).data; const kind = new Uint8Array(MASK * MASK);
     for (let i = 0; i < kind.length; i++) kind[i] = d[i * 4 + 3] > 200 ? Math.round(d[i * 4] / 20) : 0;
     return { m, kind };
@@ -168,6 +169,10 @@ export function createWorld(scene, map) {
     for (const rd of roads) for (let i = 1; i < rd.length; i++) {
       const [ax, az] = rd[i - 1], [bx, bz] = rd[i], l = Math.hypot(bx - ax, bz - az); if (l < 0.5) continue;
       if (Math.max(ax, bx) < p.x0 || Math.min(ax, bx) > p.x1 || Math.max(az, bz) < p.z0 || Math.min(az, bz) > p.z1) continue;
+      if (i < rd.length - 1) for (let k = 0; k < 10; k++) { // dönüşlerde boşluğu kapat
+        const a0 = (k / 10) * 6.2832, a1 = ((k + 1) / 10) * 6.2832, y = world.height(bx, bz) + 0.085;
+        P.push(bx, y, bz, bx + Math.cos(a1) * W, y, bz + Math.sin(a1) * W, bx + Math.cos(a0) * W, y, bz + Math.sin(a0) * W); U.push(0.5, 0.5, 0.5 + Math.cos(a1) / 2, 0.5 + Math.sin(a1) / 2, 0.5 + Math.cos(a0) / 2, 0.5 + Math.sin(a0) / 2);
+      }
       const nx = (-(bz - az) / l) * W, nz = ((bx - ax) / l) * W, k = Math.ceil(l / 5);
       for (let j = 0; j < k; j++) {
         const s = j / k, t = (j + 1) / k, q = [];

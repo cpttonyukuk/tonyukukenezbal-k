@@ -96,7 +96,7 @@ export function buildHarbour(scene, world, ring) {
   rocks([[328, 330], [420, 750], [440, 790], [470, 815], [506, 826]].reverse(), -1.5, 5, 0.9, 2);
   rocks([[521, 455], [519, 440], [534, 433], [580, 431], [690, 412]], -5, 4, 1.4, 3.4); rocks([[690, 428], [525, 456]], -5, 4, 1.4, 3.4); // iç mendirek
   rocks([[686, 430], [699, 553]], -4, 4, 1.3, 3); rocks([[716, 553], [697, 428]], -4, 4, 1.3, 3); rocks([[697, 556], [718, 552]], -2, 3, 1.2, 3); // taş çıkıntı
-  rocks([[650, 834], [905, 778]], -3.2, 2.2, 1.6, 2.4); // kumsal tarafındaki taş duvar
+  rocks([[650, 834], [806, 799.7]], -3.2, 2.2, 1.6, 2.4); // kumsal tarafındaki taş duvar (büfe girişi açık)
   const dg = new THREE.DodecahedronGeometry(1, 0), rm = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ map: TX.rock(), roughness: 1, flatShading: true }), rk.length), O = new THREE.Object3D(), cc = new THREE.Color();
   rk.forEach((r, i) => { O.position.set(r[0], r[1], r[2]); O.rotation.set(i, i * 2.3, i * 0.7); O.scale.set(r[3], r[3] * 0.75, r[3] * 1.15); O.updateMatrix(); rm.setMatrixAt(i, O.matrix); const v = 0.62 + ((i * 17) % 40) / 100; rm.setColorAt(i, cc.setRGB(v * 1.05, v * 0.94, v * 0.78)); }); rm.castShadow = rm.receiveShadow = true; rm.frustumCulled = false; G.add(rm);
   // fenerler: ikisi mendirek uçlarında, küçüğü taş çıkıntının ucunda
