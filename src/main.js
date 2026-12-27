@@ -6,6 +6,7 @@ import { createWorld, toXZ } from './world.js';
 import { registerHarbour, buildHarbour } from './harbour.js';
 import { createPlayer, loadCharacter } from './player.js';
 import { initFishing } from './fishing.js';
+import { loadFish } from './fish3d.js';
 
 const NEAR_LOCATION_M = 450;
 const UNLOCK_KEY = 'enez-balik-unlocked';
@@ -44,7 +45,7 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 
 async function load() {
   hud.textContent = 'Yükleniyor…';
-  const chr = loadCharacter(); chr.catch(() => {});
+  const chr = loadCharacter(), fsh = loadFish(); chr.catch(() => {}); fsh.catch(() => {});
   await loadAssets((p) => { hud.textContent = `Yükleniyor… %${Math.round(p * 100)}`; });
   scene.background = A.sky; A.sky.mapping = THREE.EquirectangularReflectionMapping; scene.backgroundIntensity = 1.25;
   scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(A.env).texture;
@@ -76,8 +77,9 @@ async function load() {
     const s = world.spawnNear(it.x, it.z, it.l.id);
     player.setPosition(s.x, s.z, s.yaw); setHere(it.l);
   }
-  fishing = initFishing({ THREE, scene, world, fishData, locations: locs, getLocation: () => here, player, setHud: (t) => { hud.textContent = `Enez — ${t}`; },
-    unlock(id) { unlocked.add(id); store.set(UNLOCK_KEY, [...unlocked]); refresh(); } });
+  await fsh;
+  fishing = initFishing({ scene, world, fishData, locations: locs, getLocation: () => here, player, setHud: (t) => { hud.textContent = `Enez — ${t}`; },
+    unlock(id) { if (unlocked.has(id)) return false; unlocked.add(id); store.set(UNLOCK_KEY, [...unlocked]); refresh(); return true; } });
   refresh();
   go(items.find((i) => unlocked.has(i.l.id)) || items[0]);
 
