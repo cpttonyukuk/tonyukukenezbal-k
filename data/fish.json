@@ -1,0 +1,32 @@
+{
+  "_not": "Yem ve olta bilgileri oyun içi denge için taslaktır; avlanma yasakları resmî kaynaktan doğrulanacak.",
+  "fish": [
+    {
+      "id": "levrek",
+      "name": "Levrek",
+      "behavior": "sürü",
+      "locations": ["enez-limani", "meric-deltasi"],
+      "baits": ["yapay-yem-kucuk", "canli-kucuk-balik"],
+      "rig": "hafif-olta",
+      "notes": "Sürü halinde gezer. Tatlı su ile deniz suyunun karıştığı yerlerde görülür."
+    },
+    {
+      "id": "cipura",
+      "name": "Çipura",
+      "behavior": "tek",
+      "locations": ["enez-limani", "enez-altinkum"],
+      "baits": ["midye", "karides"],
+      "rig": "orta-olta",
+      "notes": "Tek başına hareket eder. Kabuklu deniz canlılarıyla beslenir."
+    },
+    {
+      "id": "kefal",
+      "name": "Kefal",
+      "behavior": "sürü",
+      "locations": ["enez-limani", "enez-altinkum", "meric-deltasi"],
+      "baits": ["ekmek-hamuru"],
+      "rig": "yuzey-olta",
+      "notes": "Sürü halinde, yüzeye yakın ve yemi yüzeyden alır."
+    }
+  ]
+}
