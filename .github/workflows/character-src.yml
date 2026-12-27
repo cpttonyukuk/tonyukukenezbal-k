@@ -1,0 +1,32 @@
+name: Character sources
+
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: "Çıkarılacak parçalar (boşlukla ayrılır; boş = katalog)"
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests pillow
+      - env:
+          PARTS: ${{ inputs.parts }}
+        run: python scripts/fetch_character_src.py $PARTS
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan charsrc-tmp
+          git rm -rfq --cached .
+          git add charsrc
+          git commit -qm "Karakter kaynakları (geçici)"
+          git push -f origin charsrc-tmp
