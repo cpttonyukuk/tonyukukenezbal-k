@@ -112,10 +112,12 @@ async function load() {
   const draw = () => { if (q > 0) { fx.noAO.length = 0; fx.noAO.push(...cards()); fx.render(); } else renderer.render(scene, camera); };
   window.__enez = { step, camera, renderer, scene, player, world, fishing, draw, setQ, sea };
   if (new URLSearchParams(location.search).has('test')) { step(0.016); window.__enez.ready = true; return; }
+  // Gerçek çizim süresi (ms): tarayıcı sekmeyi yavaşlatıyorsa kaliteyi boşuna düşürme
+  const gl = renderer.getContext(), px = new Uint8Array(4), cost = () => { const t = performance.now(); for (let i = 0; i < 4; i++) { sea.tick += 1; draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t) / 4; };
   let acc = 0, cnt = 0, warm = 0;
   renderer.setAnimationLoop((now) => {
     const raw = now - last, dt = Math.min(raw / 1000, 0.05); last = now; step(dt); draw();
-    if (![0, 1, 2].includes(store.get(QKEY)) && q > 0 && !document.hidden && raw < 1000 && ++warm > 60) { acc += raw; if (++cnt === 90) { if (acc / cnt > 30) setQ(q - 1); acc = cnt = warm = 0; } }
+    if (![0, 1, 2].includes(store.get(QKEY)) && q > 0 && !document.hidden && raw < 1000 && ++warm > 60) { acc += raw; if (++cnt === 90) { if (acc / cnt > 30 && cost() > 22) setQ(q - 1); acc = cnt = warm = 0; } }
   });
 }
 load().catch((e) => { console.error(e); hud.textContent = `Hata: ${e.message}`; });
