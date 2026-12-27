@@ -170,7 +170,30 @@ function buildingLayer(rings, heights, sample) {
   return new THREE.Mesh(g, mat);
 }
 
-// Konum işaretleri ve etiketler
+// Konum işaretleri, etiketler ve kilitler.
+// Kilit durumu tarayıcıda saklanır (yeni oyuncu: yalnızca açık gelen konumlar açık).
+const UNLOCK_KEY = 'enez-balik-unlocked';
+const UNLOCKED_LOCKS = new Set();
+
+function loadUnlocked(locs) {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(UNLOCK_KEY) || 'null');
+  } catch (_) {
+    saved = null;
+  }
+  const ids = Array.isArray(saved) ? saved : locs.filter((l) => l.unlockedByDefault).map((l) => l.id);
+  ids.forEach((id) => UNLOCKED_LOCKS.add(id));
+}
+
+function saveUnlocked() {
+  try {
+    localStorage.setItem(UNLOCK_KEY, JSON.stringify([...UNLOCKED_LOCKS]));
+  } catch (_) {
+    // depolama kullanılamıyorsa kilitler oturum boyunca geçerli kalır
+  }
+}
+
 function addLocations(locs, sample) {
   const bar = document.createElement('div');
   bar.id = 'locs';
@@ -179,10 +202,8 @@ function addLocations(locs, sample) {
   const items = locs.map((l) => {
     const [x, z] = toXZ(l.lon, l.lat);
     const y = sample(l.lon, l.lat);
-    const marker = new THREE.Mesh(
-      new THREE.SphereGeometry(18, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x16a34a })
-    );
+    const mat = new THREE.MeshBasicMaterial({ color: 0x16a34a });
+    const marker = new THREE.Mesh(new THREE.SphereGeometry(18, 16, 12), mat);
     marker.position.set(x, y + 40, z);
     scene.add(marker);
 
@@ -193,23 +214,44 @@ function addLocations(locs, sample) {
 
     const btn = document.createElement('button');
     btn.textContent = l.name;
-    btn.addEventListener('click', () => flyTo(target));
     bar.appendChild(btn);
 
     const target = new THREE.Vector3(x, y, z);
-    return { l, target, label };
+    const item = { l, target, label, btn, mat };
+    btn.addEventListener('click', () => {
+      if (UNLOCKED_LOCKS.has(l.id)) flyTo(item);
+    });
+    return item;
   });
 
-  function flyTo(v) {
-    controls.target.copy(v);
-    camera.position.copy(v).add(new THREE.Vector3(0, 600, 900));
-    controls.update();
-    const found = items.find((it) => it.target === v);
-    hud.textContent = `Enez Haritası — ${found.l.name}`;
+  function refreshLocks() {
+    for (const it of items) {
+      const open = UNLOCKED_LOCKS.has(it.l.id);
+      it.btn.disabled = !open;
+      it.btn.textContent = open ? it.l.name : `${it.l.name} (kilitli)`;
+      it.mat.color.set(open ? 0x16a34a : 0x6b7280);
+      it.label.style.opacity = open ? '1' : '0.6';
+    }
   }
 
-  const start = items.find((it) => it.l.unlockedByDefault) || items[0];
-  flyTo(start.target);
+  function flyTo(it) {
+    controls.target.copy(it.target);
+    camera.position.copy(it.target).add(new THREE.Vector3(0, 600, 900));
+    controls.update();
+    hud.textContent = `Enez Haritası — ${it.l.name}`;
+  }
+
+  // Oyun mantığı (tutma tamamlanınca) bu fonksiyonu çağırarak sıradaki konumu açacak.
+  function unlock(id) {
+    UNLOCKED_LOCKS.add(id);
+    saveUnlocked();
+    refreshLocks();
+  }
+  window.enezUnlock = unlock; // geçici: konsoldan test için
+
+  refreshLocks();
+  const start = items.find((it) => UNLOCKED_LOCKS.has(it.l.id)) || items[0];
+  flyTo(start);
 
   return {
     update() {
@@ -249,8 +291,8 @@ async function load() {
   for (const layer of [water, roads, coast]) if (layer) scene.add(layer);
   scene.add(buildingLayer(f.buildings, f.building_h || [], sample));
 
+  loadUnlocked(locs);
   const markers = addLocations(locs, sample);
-  hud.textContent = `Enez Haritası — ${locs[0].name}`;
 
   function animate() {
     requestAnimationFrame(animate);
