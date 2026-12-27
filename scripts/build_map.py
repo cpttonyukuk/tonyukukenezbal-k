@@ -60,6 +60,23 @@ def fetch_dem():
     return grid
 
 
+DEFAULT_LEVEL_M = 3.0
+DEFAULT_BUILDING_H = 6.0
+
+
+def building_height(tags):
+    """OSM etiketlerinden bina yüksekliği (m). Yoksa kat sayısından ya da varsayılandan."""
+    h = tags.get("height", "")
+    try:
+        return round(float(h.replace("m", "").strip()), 1)
+    except ValueError:
+        pass
+    try:
+        return round(float(tags["building:levels"]) * DEFAULT_LEVEL_M, 1)
+    except (KeyError, ValueError):
+        return DEFAULT_BUILDING_H
+
+
 def fetch_osm():
     s, w, n, e = BBOX[1], BBOX[0], BBOX[3], BBOX[2]
     query = f"""[out:json][timeout:180];
@@ -88,6 +105,7 @@ out geom;"""
             feats["roads"].append(pts)
         elif "building" in tags:
             feats["buildings"].append(pts)
+            feats.setdefault("building_h", []).append(building_height(tags))
         elif tags.get("natural") == "coastline":
             feats["coast"].append(pts)
         else:
@@ -110,7 +128,7 @@ def main():
         "bbox": BBOX,
         "grid": GRID,
         "dem_m": np.round(dem).astype(int).ravel().tolist(),
-        "features": feats,
+        "features": {k: v for k, v in feats.items()},
     }
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
