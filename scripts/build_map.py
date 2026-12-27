@@ -71,7 +71,11 @@ def fetch_osm():
   way["natural"="water"]({s},{w},{n},{e});
 );
 out geom;"""
-    r = requests.post(OVERPASS, data={"data": query}, timeout=300)
+    headers = {
+        "User-Agent": "enez-balik-oyunu-map-builder/1.0 (github.com/cpttonyukuk/tonyukukenezbal-k)",
+        "Accept": "application/json",
+    }
+    r = requests.post(OVERPASS, data={"data": query}, headers=headers, timeout=300)
     r.raise_for_status()
 
     feats = {"roads": [], "buildings": [], "coast": [], "water": []}
