@@ -26,7 +26,8 @@ export function initFishing({ THREE, scene, world, fishData, locations, getLocat
   const baits = [...new Set(fish.flatMap((f) => f.baits))];
 
   const caught = loadCaught();
-  let state = 'idle'; // idle | waiting | biting | reeling
+  let state = 'idle'; // idle | casting | waiting | biting | reeling
+  let flight = null; // atıştaki şamandıranın uçuşu
   let fishT = 0;
   let biteAt = 0;
   let deadline = 0;
@@ -34,7 +35,8 @@ export function initFishing({ THREE, scene, world, fishData, locations, getLocat
   let pendingPick = null;
   let bobber = null;
   let line = null;
-  const linePos = new Float32Array(6);
+  const LINE_N = 20;
+  const linePos = new Float32Array(LINE_N * 3);
   const lineGeo = new THREE.BufferGeometry();
   lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
 
@@ -91,6 +93,7 @@ export function initFishing({ THREE, scene, world, fishData, locations, getLocat
   }
 
   function removeGear() {
+    flight = null;
     if (bobber) {
       scene.remove(bobber);
       bobber.geometry.dispose();
@@ -153,17 +156,26 @@ export function initFishing({ THREE, scene, world, fishData, locations, getLocat
     }
 
     bobber = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 12, 8),
+      new THREE.SphereGeometry(0.1, 14, 10),
       new THREE.MeshBasicMaterial({ color: 0xef4444 })
     );
-    bobber.position.set(point.x, 0.1, point.z);
+    player.getRodTip(bobber.position);
     scene.add(bobber);
-    line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+    line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xeef4f4, transparent: true, opacity: 0.65 }));
     line.frustumCulled = false;
     scene.add(line);
 
-    player.cast();
     player.setFishing(true);
+    const wait = player.cast();
+    const dist = Math.hypot(point.x - pos.x, point.z - pos.z);
+    flight = { t0: fishT + wait, T: 0.55 + dist / 32, from: null, to: point, h: 1.5 + dist * 0.12 };
+    state = 'casting';
+    castBtn.textContent = 'Atılıyor…';
+    status('Olta atılıyor…');
+  }
+
+  function landed() {
+    flight = null;
     state = 'waiting';
     biteAt = fishT + BITE_WAIT[0] + Math.random() * (BITE_WAIT[1] - BITE_WAIT[0]);
     castBtn.textContent = 'İptal';
@@ -226,22 +238,35 @@ export function initFishing({ THREE, scene, world, fishData, locations, getLocat
     else if (state === 'reeling' && fishT >= deadline) finish();
 
     if (!bobber) return;
-    const home = player.getPosition();
-    if (state === 'reeling') {
-      bobber.position.x += (home.x - bobber.position.x) * dt * 2;
-      bobber.position.z += (home.z - bobber.position.z) * dt * 2;
+    const home = player.getPosition(), tip = player.getRodTip(new THREE.Vector3()), b = bobber.position;
+    let sag = 0;
+    if (state === 'casting') {
+      const k = (fishT - flight.t0) / flight.T;
+      if (k < 0) { b.copy(tip); b.y -= 0.35; } // yem kamışın ucunda sallanır
+      else {
+        if (!flight.from) flight.from = tip.clone();
+        const c = Math.min(k, 1), a = flight.from;
+        b.set(a.x + (flight.to.x - a.x) * c, a.y + (0.05 - a.y) * c + flight.h * 4 * c * (1 - c), a.z + (flight.to.z - a.z) * c);
+        sag = 0.12 * c;
+        if (k >= 1) landed();
+      }
+    } else {
+      if (state === 'reeling') {
+        b.x += (home.x - b.x) * dt * 2;
+        b.z += (home.z - b.z) * dt * 2;
+      }
+      b.y = 0.05 + Math.sin(fishT * 2) * 0.05;
+      if (state === 'biting') b.y -= 0.25 + Math.abs(Math.sin(fishT * 14)) * 0.15;
+      sag = state === 'waiting' ? 0.1 : 0;
     }
-    let y = 0.1 + Math.sin(fishT * 2) * 0.08;
-    if (state === 'biting') y -= 0.4 + Math.abs(Math.sin(fishT * 14)) * 0.2;
-    bobber.position.y = y;
-
-    const tip = player.getRodTip(new THREE.Vector3());
-    linePos[0] = tip.x;
-    linePos[1] = tip.y;
-    linePos[2] = tip.z;
-    linePos[3] = bobber.position.x;
-    linePos[4] = bobber.position.y;
-    linePos[5] = bobber.position.z;
+    // misina: gerginliğe göre sarkar, suyun altına inmez
+    const d = tip.distanceTo(b) * sag;
+    for (let i = 0; i < LINE_N; i++) {
+      const k = i / (LINE_N - 1);
+      linePos[i * 3] = tip.x + (b.x - tip.x) * k;
+      linePos[i * 3 + 1] = Math.max(tip.y + (b.y - tip.y) * k - d * 4 * k * (1 - k) * 0.5, Math.min(b.y, 0.03));
+      linePos[i * 3 + 2] = tip.z + (b.z - tip.z) * k;
+    }
     lineGeo.attributes.position.needsUpdate = true;
   }
 

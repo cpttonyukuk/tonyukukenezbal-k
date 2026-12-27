@@ -48,21 +48,22 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-        "./src/main.js": "./src/main.js?v=20261227m",
-        "./src/world.js": "./src/world.js?v=20261227m",
-        "./src/harbour.js": "./src/harbour.js?v=20261227m",
-        "./src/player.js": "./src/player.js?v=20261227m",
-        "./src/fishing.js": "./src/fishing.js?v=20261227m",
-        "./src/textures.js": "./src/textures.js?v=20261227m",
-        "./src/materials.js": "./src/materials.js?v=20261227m",
-        "./src/boats.js": "./src/boats.js?v=20261227m",
-        "./src/water.js": "./src/water.js?v=20261227m",
-        "./src/fx.js": "./src/fx.js?v=20261227m"
+        "./src/main.js": "./src/main.js?v=20261227n",
+        "./src/world.js": "./src/world.js?v=20261227n",
+        "./src/harbour.js": "./src/harbour.js?v=20261227n",
+        "./src/player.js": "./src/player.js?v=20261227n",
+        "./src/rod.js": "./src/rod.js?v=20261227n",
+        "./src/fishing.js": "./src/fishing.js?v=20261227n",
+        "./src/textures.js": "./src/textures.js?v=20261227n",
+        "./src/materials.js": "./src/materials.js?v=20261227n",
+        "./src/boats.js": "./src/boats.js?v=20261227n",
+        "./src/water.js": "./src/water.js?v=20261227n",
+        "./src/fx.js": "./src/fx.js?v=20261227n"
       }
     }
   </script>
   <script type="module">
-    window.ENEZ_V = '20261227m'; // yeni sürümde importmap ile birlikte artır (önbellek)
+    window.ENEZ_V = '20261227n'; // yeni sürümde importmap ile birlikte artır (önbellek)
     // Hata ayıklama: modül yüklenemezse hatayı ekranda göster
     const showErr = (e) => {
       const el = document.getElementById('hud');
@@ -72,6 +73,6 @@
     window.addEventListener('unhandledrejection', showErr);
     import('./src/main.js').catch(showErr);
   </script>
-  <div id="credit" style="position:fixed;right:8px;bottom:2px;font-size:10px;color:#fff;opacity:.75;z-index:2">Harita: © OpenStreetMap katkıcıları · Yükseklik: Copernicus DEM · Referans: S. Şahin (CC BY 3.0) · Doku: Poly Haven (CC0)</div>
+  <div id="credit" style="position:fixed;right:8px;bottom:2px;font-size:10px;color:#fff;opacity:.75;z-index:2">Harita: © OpenStreetMap katkıcıları · Yükseklik: Copernicus DEM · Referans: S. Şahin (CC BY 3.0) · Doku: Poly Haven (CC0) · Karakter: MakeHuman (CC0) · Hareket: mocap.cs.cmu.edu (NSF EIA-0196217)</div>
 </body>
 </html>

@@ -4,7 +4,7 @@ import { createSea } from './water.js';
 import { createFx } from './fx.js';
 import { createWorld, toXZ } from './world.js';
 import { registerHarbour, buildHarbour } from './harbour.js';
-import { createPlayer } from './player.js';
+import { createPlayer, loadCharacter } from './player.js';
 import { initFishing } from './fishing.js';
 
 const NEAR_LOCATION_M = 450;
@@ -44,6 +44,7 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 
 async function load() {
   hud.textContent = 'Yükleniyor…';
+  const chr = loadCharacter(); chr.catch(() => {});
   await loadAssets((p) => { hud.textContent = `Yükleniyor… %${Math.round(p * 100)}`; });
   scene.background = A.sky; A.sky.mapping = THREE.EquirectangularReflectionMapping; scene.backgroundIntensity = 1.25;
   scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(A.env).texture;
@@ -58,7 +59,7 @@ async function load() {
   const world = createWorld(scene, map); world.onShore = sea.setShore;
   const ring = registerHarbour(world);
   const harbour = buildHarbour(scene, world, ring);
-  const player = createPlayer({ THREE, scene, camera, renderer, world });
+  const player = createPlayer({ scene, camera, renderer, world, gltf: await chr });
 
   let here = null, fishing = null;
   const bar = document.createElement('div'); bar.id = 'locs'; document.body.appendChild(bar);

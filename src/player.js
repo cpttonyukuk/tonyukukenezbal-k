@@ -1,93 +1,44 @@
-// Oyuncu karakteri: kutu ve silindirlerden oluşan model, yürüme, olta pozları,
-// üçüncü şahıs kamera ve klavye/dokunmatik girdisi.
+// Oyuncu karakteri: gerçekçi balıkçı modeli (assets/balikci.glb), gerçek insan hareket
+// kayıtlarından yürüme/koşma/olta animasyonları, iki elin oltaya oturtulması, kamera ve girdi.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createRod } from './rod.js';
 
-const WALK_SPEED = 6; // m/s
-const TURN_SPEED = 10;
-const RUN_SPEED = 14; // Shift
+const WALK_SPEED = 2; // m/s
+const RUN_SPEED = 5.5; // Shift
+const TURN_SPEED = 9;
 const JOY_R = 50;
+const CAST_FROM = 0.2, CAST_TO = 1.85, CAST_RATE = 1.05, CAST_RELEASE = 1.06; // 'at' klibindeki saniyeler
+// Atışta oltanın yatayla açısı (0 ileri, 90 dik, 180 geri)
+const CAST_ROD = [[0.2, 58], [0.4, 100], [0.6, 150], [0.75, 172], [0.88, 165], [0.98, 122], [1.06, 70], [1.14, 34], [1.3, 20], [1.85, 34]];
 
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const key = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const [a, x] = K[i], [b, y] = K[i + 1], k = clamp((t - a) / (b - a), 0, 1); return x + (y - x) * k; };
 
-export function createPlayer({ THREE, scene, camera, renderer, world }) {
-  const root = new THREE.Group();
-  scene.add(root);
+export const loadCharacter = () => new GLTFLoader().loadAsync(`assets/balikci.glb?v=${window.ENEZ_V || ''}`);
 
-  const mat = {
-    shirt: new THREE.MeshStandardMaterial({ color: 0x3b5468, roughness: 0.9 }),
-    pants: new THREE.MeshStandardMaterial({ color: 0x3a3a35, roughness: 0.95 }),
-    skin: new THREE.MeshStandardMaterial({ color: 0xd6a87c }),
-    hat: new THREE.MeshStandardMaterial({ color: 0xa16207 }),
-    rod: new THREE.MeshStandardMaterial({ color: 0x8b5e34 }),
-  };
+export function createPlayer({ scene, camera, renderer, world, gltf }) {
+  const root = new THREE.Group(), model = gltf.scene, X = gltf.asset.extras;
+  model.rotation.y = Math.PI; // model +z'ye bakar, oyun -z'ye
+  root.add(model); scene.add(root);
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.frustumCulled = false; o.receiveShadow = true; o.castShadow = o.material.name !== 'kas' && o.material.name !== 'kirpik';
+    for (const k of ['map', 'normalMap']) if (o.material[k]) o.material[k].anisotropy = aniso;
+  });
+  const bones = {}; model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+  const mixer = new THREE.AnimationMixer(model), act = {};
+  for (const c of gltf.animations) { const a = mixer.clipAction(c); a.play(); a.paused = true; a.setEffectiveWeight(0); act[c.name] = a; }
+  const rod = createRod(); scene.add(rod.group);
 
-  const addPart = (geo, m, x, y, z) => {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.position.set(x, y, z);
-    mesh.castShadow = true;
-    root.add(mesh);
-    return mesh;
-  };
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 1 });
-  const vest = new THREE.MeshStandardMaterial({ color: 0x6d6a45, roughness: 1 });
-  addPart(new THREE.CapsuleGeometry(0.2, 0.34, 6, 14), mat.shirt, 0, 1.18, 0).scale.set(1.12, 1, 0.72); // gövde
-  addPart(new THREE.CapsuleGeometry(0.21, 0.26, 6, 14), vest, 0, 1.18, 0).scale.set(1.14, 1, 0.74); // balıkçı yeleği
-  addPart(new THREE.SphereGeometry(0.19, 14, 10), mat.pants, 0, 0.88, 0).scale.set(1.05, 0.7, 0.75); // kalça
-  addPart(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), mat.skin, 0, 1.52, 0); // boyun
-  addPart(new THREE.SphereGeometry(0.12, 18, 14), mat.skin, 0, 1.66, 0).scale.set(0.9, 1.15, 1); // baş
-  addPart(new THREE.SphereGeometry(0.125, 14, 10, 0, 6.3, 0, 1.9), dark, 0, 1.68, 0.018).scale.set(0.95, 1.1, 1); // saç
-  addPart(new THREE.CylinderGeometry(0.125, 0.135, 0.09, 18), mat.hat, 0, 1.755, 0); // şapka
-  addPart(new THREE.CylinderGeometry(0.22, 0.24, 0.02, 22), mat.hat, 0, 1.715, 0);
-
-  // Uzuvlar: pivot üst uçta, kol/bacak aşağı doğru uzanır
-  const limb = (w, len, m, x, y) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, y, 0);
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(w / 2, len - w, 4, 10), m);
-    mesh.position.y = -len / 2;
-    mesh.castShadow = true;
-    pivot.add(mesh);
-    root.add(pivot);
-    return pivot;
-  };
-  const legL = limb(0.16, 0.86, mat.pants, -0.1, 0.9);
-  const legR = limb(0.16, 0.86, mat.pants, 0.1, 0.9);
-  const armL = limb(0.11, 0.62, mat.shirt, -0.26, 1.42);
-  const armR = limb(0.11, 0.62, mat.shirt, 0.26, 1.42);
-  for (const [p, r, y, m, sz] of [[legL, 0.09, -0.85, dark, 1.6], [legR, 0.09, -0.85, dark, 1.6], [armL, 0.055, -0.62, mat.skin, 1], [armR, 0.055, -0.62, mat.skin, 1]]) {
-    const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), m); o.position.set(0, y, sz > 1 ? -0.05 : 0); o.scale.z = sz; o.castShadow = true; p.add(o);
-  }
-  const hand = new THREE.Object3D();
-  hand.position.y = -0.65;
-  armR.add(hand);
-
-  // Olta: sahneye bağlı, her karede elin konumuna göre yerleşir
-  const rod = new THREE.Group();
-  rod.rotation.order = 'YXZ';
-  scene.add(rod);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.018, 2.8, 8), mat.rod);
-  pole.position.y = 1.2;
-  pole.castShadow = true;
-  rod.add(pole);
-  const tip = new THREE.Object3D();
-  tip.position.y = 2.6;
-  rod.add(tip);
-
-  const s = {
-    x: 0,
-    z: 0,
-    yaw: 0,
-    fishing: false,
-    bite: false,
-    reeling: false,
-    castT: -1,
-    walkPhase: 0,
-    amp: 0,
-  };
+  const s = { x: 0, z: 0, yaw: 0, v: 0, fishing: false, bite: false, reeling: false, castT: -1, phase: 0, fish: 0, elev: 0.5, slide: 0, right: 0, crank: 0, bend: 0 };
   let t = 0;
   let camYaw = 0;
-  let camPitch = 0.24;
-  let camDist = 5.5;
+  let camPitch = 0.2;
+  let camDist = 4.6;
 
   // Klavye
   const keys = {};
@@ -144,23 +95,90 @@ export function createPlayer({ THREE, scene, camera, renderer, world }) {
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     camYaw -= dx * 0.006;
-    camPitch = clamp(camPitch + dy * 0.004, -0.05, 1.3);
+    camPitch = clamp(camPitch + dy * 0.004, -0.12, 1.3);
     drag.x = e.clientX;
     drag.y = e.clientY;
   });
   window.addEventListener('pointerup', () => { drag = null; });
   renderer.domElement.addEventListener('wheel', (e) => {
-    camDist = clamp(camDist + e.deltaY * 0.01, 3, 25);
+    camDist = clamp(camDist + e.deltaY * 0.01, 2.2, 25);
   }, { passive: true });
 
   camYaw = s.yaw;
 
-  const isWater = (x, z) => world.isWater(x, z) || world.blocked(x, z);
+  // su, engel ya da rıhtım dibindeki deniz seviyesi şerit (oradaysa yukarı çıkabilir)
+  const isWater = (x, z) => world.isWater(x, z) || world.blocked(x, z) || (world.height(x, z) < 0.2 && world.height(x, z) <= world.height(s.x, s.z));
   const groundAt = (x, z) => Math.max(world.height(x, z), 0);
+
+  // ---- iskelet yardımcıları (dünya uzayında döndürme, iki kemikli kol uzatma)
+  const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion();
+  const wpos = (b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld);
+  const turn = (b, dq, k = 1) => { // dq: dünya uzayı dönüşü
+    b.parent.getWorldQuaternion(q1); q2.copy(q1).invert();
+    q3.identity().slerp(dq, k); b.quaternion.premultiply(q1.clone().premultiply(q3).premultiply(q2)); b.updateWorldMatrix(false, true);
+  };
+  const handPoint = (side) => new THREE.Vector3().fromArray(X.el[side].yer).applyMatrix4(bones[`wrist_${side}`].matrixWorld);
+  const handAxis = (side) => new THREE.Vector3().fromArray(X.el[side].eksen).transformDirection(bones[`wrist_${side}`].matrixWorld);
+  function reach(side, target, w) { // avuç içi hedefe gelsin
+    if (w < 0.01) return;
+    const U = bones[`upperarm01_${side}`], L = bones[`lowerarm01_${side}`], H = bones[`wrist_${side}`], dq = new THREE.Quaternion();
+    for (let n = 0; n < 2; n++) {
+      const S = wpos(U), E = wpos(L), W = wpos(H), T = target.clone().sub(handPoint(side)).multiplyScalar(n ? 1 : w).add(W);
+      const a = S.distanceTo(E), b = E.distanceTo(W), d = clamp(S.distanceTo(T), Math.abs(a - b) + 0.03, (a + b) * 0.995);
+      const now = S.clone().sub(E).angleTo(W.clone().sub(E)), want = Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
+      const ax = S.clone().sub(E).cross(W.clone().sub(E)).normalize();
+      turn(L, dq.setFromAxisAngle(ax, want - now));
+      turn(U, dq.setFromUnitVectors(wpos(H).sub(S).normalize(), T.sub(S).normalize()));
+      if (w < 1) return;
+    }
+  }
+  const fing = Object.keys(X.gevsek), GEV = {}, KAV = {};
+  for (const f of fing) { GEV[f] = new THREE.Quaternion().fromArray(X.gevsek[f]).normalize(); KAV[f] = new THREE.Quaternion().fromArray(X.kavra[f]).normalize(); }
+  const saved = Object.values(bones).map((b) => [b, b.quaternion.clone()]);
+  const set = (n, w, time) => { const a = act[n], d = a.getClip().duration; a.setEffectiveWeight(w); a.time = ((time % d) + d) % d; };
+
+  function animate(dt) {
+    const K = X.klip, run = clamp((s.v - WALK_SPEED) / (RUN_SPEED - WALK_SPEED), 0, 1), go = clamp(s.v / WALK_SPEED, 0, 1);
+    const stride = THREE.MathUtils.lerp(K.yuru.hiz * K.yuru.sure, K.kos.hiz * K.kos.sure * 1.1, run);
+    s.phase = (s.phase + (s.v * dt) / stride) % 1;
+    s.fish = damp(s.fish, s.fishing ? 1 : 0, s.fishing ? 7 : 5, dt);
+    let cast = 0;
+    if (s.castT >= 0) { s.castT += dt * CAST_RATE; if (s.castT >= CAST_TO) s.castT = -1; else cast = clamp((s.castT - CAST_FROM) / 0.15, 0, 1) * clamp((CAST_TO - s.castT) / 0.4, 0, 1); }
+    const f = s.fish * (1 - cast), g = (1 - s.fish) * (1 - cast);
+    s.rl = damp(s.rl || 0, s.reeling ? 1 : 0, 6, dt);
+    for (const [b, q] of saved) b.quaternion.copy(q); // önceki karenin el düzeltmelerini geri al
+    set('dur', g * (1 - go), t); set('yuru', g * go * (1 - run), (s.phase + K.yuru.faz) * K.yuru.sure); set('kos', g * go * run, (s.phase + K.kos.faz) * K.kos.sure);
+    set('at', cast, s.castT >= 0 ? s.castT : 0); set('bekle', f * (1 - s.rl), t * 0.5); set('sar', f * s.rl, t * 1.1);
+    mixer.update(0);
+    for (const e of saved) e[1].copy(e[0].quaternion);
+
+    root.updateWorldMatrix(true, true);
+    const F = new THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)), R = new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw)), dq = new THREE.Quaternion();
+    // olta açısı
+    const casting = s.castT >= 0, idle = THREE.MathUtils.lerp(0.42, 0.62, run) + Math.sin(s.phase * Math.PI * 4) * 0.03 * go;
+    const aim = s.fishing ? (s.reeling ? 1.12 + Math.sin(t * 2.3) * 0.1 : s.bite ? 0.72 : 0.8) : idle;
+    if (casting) s.elev = damp(s.elev, THREE.MathUtils.degToRad(key(CAST_ROD, s.castT)), 40, dt); else s.elev = damp(s.elev, aim, 7, dt);
+    s.slide = damp(s.slide, casting && s.castT < 1.5 ? 1 : 0, 9, dt); // atışta sol el sapın dibinde
+    s.right = damp(s.right, s.fishing || casting ? 1 : 0, 9, dt);
+    const side = -0.1 * (1 - s.fish), dir = F.clone().multiplyScalar(Math.cos(s.elev)).addScaledVector(R, side); dir.y = Math.sin(s.elev); dir.normalize();
+    // sol el oltayı kavrar
+    const hl = bones.wrist_L; turn(hl, dq.setFromUnitVectors(handAxis('L'), dir), 0.6);
+    const seat = handPoint('L').addScaledVector(dir, 0.3 * s.slide);
+    const up = R.clone().cross(dir).normalize(); // oltanın üst yüzü
+    // bükülme
+    const want = casting ? (s.castT < 0.95 ? -0.35 : s.castT < 1.12 ? -1.0 : 0.25) : s.reeling ? 0.95 + Math.sin(t * 7) * 0.12 : s.bite ? 0.55 + Math.sin(t * 26) * 0.3 : s.fishing ? 0.1 : 0.03;
+    s.bend = damp(s.bend, want, 16, dt);
+    if (s.reeling) s.crank += dt * 11;
+    rod.place(seat, dir, up, s.bend, s.crank);
+    // sağ el: atışta oltada, beklerken/çekerken makara kolunda
+    const knob = rod.knob().lerp(seat.clone().addScaledVector(dir, clamp(handPoint('R').sub(seat).dot(dir), -0.2, 0.05)), s.slide);
+    if (s.slide > 0.3) turn(bones.wrist_R, dq.setFromUnitVectors(handAxis('R'), dir), 0.7 * s.slide * s.right);
+    reach('R', knob, s.right);
+    for (const n of fing) bones[n].quaternion.copy(GEV[n]).slerp(KAV[n], n.endsWith('_L') ? 1 : s.right * 0.92);
+  }
 
   function update(dt) {
     t += dt;
-
     // Hareket: W/S ileri-geri, A/D sağa-sola; kamera yönüne göre
     const fwdIn = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
     const rightIn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
@@ -170,98 +188,40 @@ export function createPlayer({ THREE, scene, camera, renderer, world }) {
     const dz = fz * fwdIn + rz * rightIn;
     const len = Math.hypot(dx, dz);
     const moving = !s.fishing && len > 0.05;
+    const top = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.96 ? RUN_SPEED : WALK_SPEED;
+    s.v = s.fishing ? damp(s.v, 0, 14, dt) : damp(s.v, moving ? top * Math.min(len, 1) : 0, moving ? 5 : 9, dt);
+    if (moving) s.yaw += wrap(Math.atan2(-dx, -dz) - s.yaw) * Math.min(1, TURN_SPEED * dt);
+    if (s.v > 0.02) {
+      const nx = s.x - Math.sin(s.yaw) * s.v * dt, nz = s.z - Math.cos(s.yaw) * s.v * dt, ox = s.x, oz = s.z;
+      if (!isWater(nx, nz)) { s.x = nx; s.z = nz; } else if (!isWater(nx, s.z)) s.x = nx; else if (!isWater(s.x, nz)) s.z = nz; // kıyıda kaydır
+      s.v = Math.min(s.v, Math.hypot(s.x - ox, s.z - oz) / Math.max(dt, 1e-4) + 0.4);
+    } else s.v = 0;
 
-    if (moving) {
-      const ndx = dx / len, ndz = dz / len;
-      s.yaw += wrap(Math.atan2(-ndx, -ndz) - s.yaw) * Math.min(1, TURN_SPEED * dt);
-      const step = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.96 ? RUN_SPEED : WALK_SPEED) * dt * Math.min(len, 1);
-      const nx = s.x + ndx * step;
-      const nz = s.z + ndz * step;
-      if (!isWater(nx, nz)) {
-        s.x = nx;
-        s.z = nz;
-      } else if (!isWater(nx, s.z)) {
-        s.x = nx; // kıyıda kaydır
-      } else if (!isWater(s.x, nz)) {
-        s.z = nz;
-      }
-    }
-
-    root.position.set(s.x, groundAt(s.x, s.z), s.z);
+    const g = groundAt(s.x, s.z); s.y = s.y === undefined || Math.abs(g - s.y) > 1.5 ? g : damp(s.y, g, 18, dt);
+    root.position.set(s.x, s.y, s.z);
     root.rotation.y = s.yaw;
+    animate(dt);
 
-    // Yürüme pozu
-    s.amp += ((moving ? 1 : 0) - s.amp) * Math.min(1, 10 * dt);
-    if (moving) s.walkPhase += dt * 9;
-    const swing = Math.sin(s.walkPhase) * 0.7 * s.amp;
-    legL.rotation.x = swing;
-    legR.rotation.x = -swing;
-    armL.rotation.x = -swing * 0.6;
-
-    // Olta kolu: ileri (+0.9) tutulur, atışta geriden öne savrulur
-    let armRot = 0.9;
-    if (s.castT >= 0) {
-      s.castT += dt;
-      const k = Math.min(s.castT / 0.45, 1);
-      armRot = -1.8 + (0.9 + 1.8) * k;
-      if (s.castT > 0.6) s.castT = -1;
-    } else if (s.reeling) {
-      armRot = 0.9 - 0.45 * Math.abs(Math.sin(t * 10));
-    }
-    armR.rotation.x = armRot;
-
-    // Olta: elden çıkar, ısırıkta eğilir
-    root.updateMatrixWorld(true);
-    const handPos = new THREE.Vector3();
-    hand.getWorldPosition(handPos);
-    rod.position.copy(handPos);
-    const dip = s.bite ? Math.sin(t * 30) * 0.12 - 0.25 : 0;
-    rod.rotation.set(-0.7 + dip, s.yaw, 0);
-
-    // Kamera: karakterin arkasında, üç şahıs
-    const tx = s.x;
-    const ty = groundAt(s.x, s.z) + 1.6;
-    const tz = s.z;
-    const cp = Math.cos(camPitch);
-    const sp = Math.sin(camPitch);
-    camera.position.set(
-      tx + Math.sin(camYaw) * cp * camDist,
-      ty + sp * camDist,
-      tz + Math.cos(camYaw) * cp * camDist
-    );
-    camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.4);
+    // Kamera: omuz arkası, üçüncü şahıs
+    const cp = Math.cos(camPitch), sp = Math.sin(camPitch), ty = s.y + 1.5, off = 0.35;
+    const tx = s.x + Math.cos(camYaw) * off, tz = s.z - Math.sin(camYaw) * off;
+    camera.position.set(tx + Math.sin(camYaw) * cp * camDist, ty + sp * camDist, tz + Math.cos(camYaw) * cp * camDist);
+    camera.position.y = Math.max(camera.position.y, groundAt(camera.position.x, camera.position.z) + 0.35);
     camera.lookAt(tx, ty, tz);
   }
 
   return {
-    update,
-    getPosition() {
-      return { x: s.x, z: s.z };
-    },
-    getForward() {
-      return new THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
-    },
-    getRodTip(out) {
-      rod.updateMatrixWorld(true);
-      return tip.getWorldPosition(out);
-    },
-    setPosition(x, z, yaw = s.yaw) {
-      s.x = x;
-      s.z = z;
-      s.yaw = yaw;
-      camYaw = s.yaw;
-    },
-    cast() {
-      s.castT = 0;
-    },
-    setFishing(v) {
-      s.fishing = v;
-    },
-    setBite(v) {
-      s.bite = v;
-    },
-    setReeling(v) {
-      s.reeling = v;
-    },
+    update, model, rod,
+    getPosition: () => ({ x: s.x, z: s.z }),
+    getForward: () => new THREE.Vector3(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)),
+    getRodTip: (out) => rod.tip(out),
+    setPosition(x, z, yaw = s.yaw) { s.x = x; s.z = z; s.yaw = yaw; s.v = 0; s.y = undefined; camYaw = yaw; },
+    // Atışı başlatır; misinanın elden çıkacağı ana kadar geçecek saniyeyi döndürür
+    cast() { s.castT = CAST_FROM; return (CAST_RELEASE - CAST_FROM) / CAST_RATE; },
+    setFishing(v) { s.fishing = v; if (!v) s.castT = -1; },
+    setBite(v) { s.bite = v; },
+    setReeling(v) { s.reeling = v; },
+    look(yaw, pitch, dist) { camYaw = yaw; camPitch = pitch; if (dist) camDist = dist; },
+    state: s,
   };
 }
