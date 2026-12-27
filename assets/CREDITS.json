@@ -1,0 +1,16 @@
+{
+  "kaynak": "https://polyhaven.com",
+  "lisans": "CC0",
+  "dosyalar": {
+    "concrete": "concrete_floor_worn_001",
+    "asphalt": "asphalt_02",
+    "sand": "coast_sand_01",
+    "grass": "sparse_grass",
+    "rock": "rock_boulder_dry",
+    "plaster": "white_plaster_02",
+    "tiles": "clay_roof_tiles_02",
+    "planks": "weathered_brown_planks",
+    "metal": "corrugated_iron_02",
+    "sky": "kloofendal_48d_partly_cloudy_puresky"
+  }
+}
