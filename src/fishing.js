@@ -13,7 +13,7 @@ const clamp = (v, a, b) => Math.min(Math.max(v, a), b), rnd = (a, b) => a + Math
 const kilo = (g) => (g >= 1000 ? `${(g / 1000).toFixed(2).replace('.', ',')} kg` : `${Math.round(g / 10) * 10} g`);
 const KOVA_SVG = '<svg viewBox="0 0 64 64" width="46" height="46"><path d="M12 22C12 6 52 6 52 22" fill="none" stroke="#cfd6da" stroke-width="3"/><path d="M9 23h46l-6 35a4 4 0 0 1-4 3H19a4 4 0 0 1-4-3z" fill="#2f6fa5"/><path d="M9 23h46l-1.200 7H10.200z" fill="#3f86c0"/><ellipse cx="32" cy="23" rx="23" ry="6" fill="#173a57"/><path d="M20 23c3-9 7-12 11-14-1 5 0 9 1 14z" fill="#b9c6cc"/><path d="M36 23c0-7 4-10 9-11-2 4-2 7-1 11z" fill="#93a5ad"/></svg>';
 
-export function initFishing({ scene, world, fishData, locations, getLocation, player, unlock, setHud }) {
+export function initFishing({ sound, scene, world, fishData, locations, getLocation, player, unlock, setHud }) {
   const fish = fishData.fish, byId = Object.fromEntries(fish.map((f) => [f.id, f])), ps = player.state, coarse = matchMedia('(pointer: coarse)').matches;
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* depolama yok */ } };
   const caught = load(K_DONE, {}), rec = load(K_REC, {}); let kova = load(K_KOVA, []); if (!Array.isArray(kova)) kova = []; kova = kova.filter((b) => b && byId[b.id]);
@@ -84,14 +84,14 @@ export function initFishing({ scene, world, fishData, locations, getLocation, pl
   }
   function release() {
     holding = false; if (state !== 'charging') return;
-    const to = target(), wait = player.cast(); ps.fishing = true; mark.visible = false;
+    const to = target(), wait = player.cast(); setTimeout(() => sound.whoosh(), Math.max(0, wait - 0.15) * 1000); ps.fishing = true; mark.visible = false;
     flight = { t0: T + wait, T: 0.5 + to.d / 30, from: null, to, h: 1.2 + to.d * 0.13 }; go('casting');
   }
   function back() { if (state === 'charging' || state === 'waiting' || state === 'biting') calm('Misina toplandı.'); else if (state === 'fight') calm('Balığı saldın.'); else if (state === 'show' && T - since > 0.7) finish(false); }
   function landed() {
     const { x, z } = flight.to; flight = null;
     if (!world.isWater(x, z)) return calm('Suya düşmedi. Denize doğru at.');
-    fx.burst(x, z, 0.55); ps.target = float.position; go('waiting');
+    fx.burst(x, z, 0.55); sound.splash(0.5); ps.target = float.position; go('waiting');
     cand = fishHere(getLocation()).filter((f) => f.rig === gear.rig && f.baits.includes(gear.bait)); biteAt = cand.length ? T + rnd(4, 9) : Infinity;
     nib = cand.length ? [rnd(1.2, 2.6), rnd(0.5, 1)].map((d) => biteAt - d) : []; hintT = T + 8;
     say(getLocation() ? 'Olta suda. Şamandırayı izle.' : 'Burada kayıtlı balık yok. Açık bir konuma git.');
@@ -105,23 +105,23 @@ export function initFishing({ scene, world, fishData, locations, getLocation, pl
   function pull() { F.n += 1; F.idle = 0; ps.pump = Math.min(1, ps.pump + 0.75); F.vel += F.step * (F.run ? 0.35 : 1) * (1.15 - 0.4 * F.p) * 4; F.T += (0.085 + 0.055 * F.p) * (F.run ? 1.9 : 1); F.E = Math.max(0, F.E - (F.run ? 0.02 : 0.036) / (0.45 + F.p)); }
   function fight(dt) {
     const p = player.getPosition();
-    F.runT -= dt; if (F.runT <= 0) { F.run = F.run ? 0 : Math.random() < 0.35 + F.E * 0.65 ? 1 : 0; F.runT = F.run ? rnd(0.8, 1.6) * (0.6 + 0.6 * F.E) : rnd(1.1, 2); if (F.run) { F.av = rnd(0.12, 0.3) * (Math.random() < 0.5 ? -1 : 1); fx.burst(F.pos.x, F.pos.z, 0.7); if (Math.random() < 0.7) F.jump = 0; } }
+    F.runT -= dt; if (F.runT <= 0) { F.run = F.run ? 0 : Math.random() < 0.35 + F.E * 0.65 ? 1 : 0; F.runT = F.run ? rnd(0.8, 1.6) * (0.6 + 0.6 * F.E) : rnd(1.1, 2); if (F.run) { F.av = rnd(0.12, 0.3) * (Math.random() < 0.5 ? -1 : 1); fx.burst(F.pos.x, F.pos.z, 0.7); sound.splash(0.8); if (Math.random() < 0.7) F.jump = 0; } }
     if (!F.last && F.D < 7 && F.E > 0.12) { F.last = true; F.run = 1; F.runT = 1.2; F.jump = 0; say('Son bir hamle yaptı!', 1.6); }
     const out = F.run ? (1.4 + 2.4 * F.p) * (0.35 + 0.65 * F.E) : 0.12; F.vel *= Math.exp(-4 * dt); F.D = Math.min(F.D + (out - F.vel) * dt, 55);
     F.T += ((F.run ? 0.42 + 0.22 * F.p : 0.16) - F.T) * (1 - Math.exp(-1.7 * dt)); F.idle += dt; F.over = F.T > 1 ? F.over + dt : 0;
     if (F.idle > 3.5) F.E = Math.min(1, F.E + dt * 0.08);
     F.a += F.av * dt * (F.run ? 1.3 : 0.45); if (Math.abs(F.a - F.a0) > 0.5) F.av = -Math.sign(F.a - F.a0) * Math.abs(F.av);
     const nx = p.x + Math.sin(F.a) * F.D, nz = p.z + Math.cos(F.a) * F.D; let y = (F.run ? 0.01 : -0.03) + 0.03 * Math.sin(T * 5);
-    if (F.jump >= 0) { F.jump += dt / 0.75; if (F.jump >= 1) { F.jump = -1; fx.burst(nx, nz, 1); } else y = 0.9 * F.p ** 0.5 * 4 * F.jump * (1 - F.jump); }
+    if (F.jump >= 0) { F.jump += dt / 0.75; if (F.jump >= 1) { F.jump = -1; fx.burst(nx, nz, 1); sound.splash(1); } else y = 0.9 * F.p ** 0.5 * 4 * F.jump * (1 - F.jump); }
     const mv = V().set(nx - F.pos.x, (y - F.pos.y) * 0.8, nz - F.pos.z); F.pos.set(nx, y, nz); if (world.isWater(nx, nz) === false && F.D > 4) F.D -= dt * 2;
     const away = V().set(Math.sin(F.a), 0, Math.cos(F.a)).multiplyScalar(F.run ? 1 : -1).addScaledVector(mv, 0.4 / Math.max(dt, 1e-3)); F.face.lerp(away.normalize(), 1 - Math.exp(-7 * dt));
     orient(F.m.group, F.face, V().set(0, 1, 0)); F.m.group.position.copy(F.pos).addScaledVector(F.face, -0.4 * F.cm / 100 * (F.run ? 0 : 1)); F.m.group.scale.setScalar((F.cm / 100) * (1 + 0.4 * clamp((F.D - 4) / 8, 0, 1))); F.m.swim(T * (F.run ? 24 : 13), F.run ? 0.2 : 0.12);
     if (Math.random() < dt * (F.run ? 7 : 2.2)) fx.ring(nx + rnd(-0.2, 0.2), nz + rnd(-0.2, 0.2), rnd(0.5, 1)); if (F.run && Math.random() < dt * 5) fx.burst(nx + rnd(-0.3, 0.3), nz + rnd(-0.3, 0.3), 0.45);
     ps.tension = clamp(F.T, 0, 1); ps.reel = clamp(F.vel / 5, 0, 1.3);
     fg.className = `ac${F.run ? ' kac' : ''}`; const bar = fg.querySelector('.ger i'); bar.style.width = `${clamp(F.T, 0, 1) * 100}%`; bar.style.background = F.T > 0.8 ? '#e5432f' : F.T > 0.55 ? '#efb02e' : '#4fbf67'; fg.querySelector('.me').textContent = `${F.D.toFixed(0)} m`; fg.querySelector('.yo').textContent = F.T > 0.8 ? 'Misina kopacak, bekle!' : F.run ? 'Kaçıyor, zorlama!' : coarse ? 'Çek! Arka arkaya bas' : 'Çek! Arka arkaya tıkla';
-    if (F.over > 0.45) { fx.burst(nx, nz, 0.9); return calm('Misina koptu! Balık kaçarken fazla zorladın.'); }
+    if (F.over > 0.45) { sound.snap(); fx.burst(nx, nz, 0.9); return calm('Misina koptu! Balık kaçarken fazla zorladın.'); }
     if (F.idle > 7) return calm('Misina boşaldı, balık kurtuldu.');
-    if (F.D < 4.2) { F.from = F.m.group.position.clone(); F.q0 = F.m.group.quaternion.clone(); fx.burst(nx, nz, 1.1); fg.className = ''; ps.fight = false; ps.lift = true; ps.reel = 0.5; go('landing'); }
+    if (F.D < 4.2) { F.from = F.m.group.position.clone(); F.q0 = F.m.group.quaternion.clone(); fx.burst(nx, nz, 1.1); sound.splash(1); fg.className = ''; ps.fight = false; ps.lift = true; ps.reel = 0.5; go('landing'); }
   }
   const mx = new THREE.Matrix4(); function orient(o, x, up) { const z = V().crossVectors(x, up); if (z.lengthSq() < 1e-5) z.set(0, 0, 1); z.normalize(); const y = V().crossVectors(z, x).normalize(); mx.makeBasis(V().copy(x).normalize(), y, z); o.quaternion.setFromRotationMatrix(mx); }
   function hang(dt, k) { // balık elde/misinada asılı: burun yukarı, yanı kameraya
@@ -141,7 +141,7 @@ export function initFishing({ scene, world, fishData, locations, getLocation, pl
     stow = { keepIt, from: F.m.group.position.clone(), to, T: keepIt ? 0.6 : 0.85 }; ps.show = false; go('stow');
   }
   function stowed() {
-    const { f, cm, g, loc } = F, kp = stow.keepIt; if (!kp) fx.burst(stow.to.x, stow.to.z, 1);
+    const { f, cm, g, loc } = F, kp = stow.keepIt; if (!kp) fx.burst(stow.to.x, stow.to.z, 1); sound.splash(kp ? 0.35 : 0.9);
     if (kp) { kova.push({ id: f.id, cm, g: Math.round(g) }); bucket.classList.remove('vur'); void bucket.offsetWidth; bucket.classList.add('vur'); }
     stow = null; calm(kp ? `${f.name} kovada.` : `${f.name} suya döndü.`); keep(); if (loc) checkDone(loc);
   }
@@ -162,7 +162,7 @@ export function initFishing({ scene, world, fishData, locations, getLocation, pl
         if (nib.length && T > nib[0]) { nib.shift(); fx.ring(end.x, end.z, 0.6, 1); since = T; float.dip = 1; } float.dip = Math.max(0, (float.dip || 0) - dt * 3.2); y -= Math.sin(float.dip * Math.PI) * 0.06;
         if (holding && T - since > 0.25) { const p = player.getPosition(), d = Math.hypot(end.x - p.x, end.z - p.z); ps.reel = 0.55; sag = 0.02; end.x += ((p.x - end.x) / d) * dt * 3; end.z += ((p.z - end.z) / d) * dt * 3; if (Math.random() < dt * 4) fx.ring(end.x, end.z, 0.4, 0.8); if (d < 4 || !world.isWater(end.x, end.z)) return calm('Misina toplandı.'); }
         if (T > hintT) { hintT = Infinity; if (!cand.length && getLocation()) say(coarse ? 'Bu takıma vuran yok. Çantadan yem ya da olta değiştir.' : 'Bu takıma vuran yok. Tab ile yem ya da olta değiştir.', 5); }
-        if (T > biteAt) { ps.bite = true; fx.burst(end.x, end.z, 0.5); go('biting'); say(coarse ? 'Vurdu! Düğmeye bas!' : 'Vurdu! Tıkla ya da Boşluk’a bas!', HOOK_WINDOW); }
+        if (T > biteAt) { ps.bite = true; fx.burst(end.x, end.z, 0.5); sound.splash(0.7); go('biting'); say(coarse ? 'Vurdu! Düğmeye bas!' : 'Vurdu! Tıkla ya da Boşluk’a bas!', HOOK_WINDOW); }
       } else { y = -0.16 + Math.sin(T * 17) * 0.05; sag = 0.03; if (Math.random() < dt * 8) fx.ring(end.x, end.z, 0.8, 0.9); if (T - since > HOOK_WINDOW) return calm('Geç kaldın, balık yemi alıp gitti.'); }
       end.y = y;
     } else if (state === 'fight') { fight(dt); if (state !== 'fight' && state !== 'landing') return; }

@@ -6,6 +6,7 @@ import { createWorld, toXZ } from './world.js';
 import { registerHarbour, buildHarbour } from './harbour.js';
 import { createPlayer, loadCharacter } from './player.js';
 import { initFishing } from './fishing.js';
+import { createSound } from './sound.js';
 import { loadFish } from './fish3d.js';
 
 const NEAR_LOCATION_M = 450;
@@ -77,15 +78,15 @@ async function load() {
     const s = world.spawnNear(it.x, it.z, it.l.id);
     player.setPosition(s.x, s.z, s.yaw); setHere(it.l);
   }
-  await fsh;
-  fishing = initFishing({ scene, world, fishData, locations: locs, getLocation: () => here, player, setHud: (t) => { hud.textContent = `Enez — ${t}`; },
+  await fsh; const sound = createSound();
+  fishing = initFishing({ sound, scene, world, fishData, locations: locs, getLocation: () => here, player, setHud: (t) => { hud.textContent = `Enez — ${t}`; },
     unlock(id) { if (unlocked.has(id)) return false; unlocked.add(id); store.set(UNLOCK_KEY, [...unlocked]); refresh(); return true; } });
   refresh();
   go(items.find((i) => unlocked.has(i.l.id)) || items[0]);
 
   let t = 0, last = performance.now();
   const step = (dt) => {
-    t += dt; player.update(dt); fishing.update(dt); harbour.update(t);
+    t += dt; player.update(dt); fishing.update(dt); harbour.update(t); sound.scene(world.current()); sound.update(dt, player.getPosition(), player.state.v, player.state.reel);
     const p = player.getPosition();
     if (!fishing.isBusy()) {
       const by = items.map((i) => [Math.hypot(p.x - i.x, p.z - i.z), i]).sort((a, b) => a[0] - b[0]);
@@ -113,7 +114,7 @@ async function load() {
   const sq = store.get(QKEY); setQ(TEST.has('q') ? +TEST.get('q') : [0, 1, 2].includes(sq) ? sq : mobile ? 0 : 2);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setQ(q); });
   const draw = () => { if (q > 0) { fx.noAO.length = 0; fx.noAO.push(...cards()); fx.render(); } else renderer.render(scene, camera); };
-  window.__enez = { step, camera, renderer, scene, player, world, fishing, draw, setQ, sea };
+  window.__enez = { step, camera, renderer, scene, player, world, fishing, draw, setQ, sea, sound };
   if (new URLSearchParams(location.search).has('test')) { step(0.016); window.__enez.ready = true; return; }
   // Gerçek çizim süresi (ms): tarayıcı sekmeyi yavaşlatıyorsa kaliteyi boşuna düşürme
   const gl = renderer.getContext(), px = new Uint8Array(4), cost = () => { const t = performance.now(); for (let i = 0; i < 4; i++) { sea.tick += 1; draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t) / 4; };

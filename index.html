@@ -31,10 +31,11 @@
     #joy::before { content: "▲"; position: absolute; left: 0; right: 0; top: 4px; text-align: center; color: rgba(255,255,255,.75); font-size: 13px; } #joy::after { content: "◀\2003\2003\2003\2003\2003\2003\2003▶"; position: absolute; left: 0; right: 0; top: 54px; text-align: center; white-space: nowrap; color: rgba(255,255,255,.75); font-size: 13px; }
     #tuslar { display: none; } #tuslar button { position: fixed; touch-action: none; border: 2px solid rgba(255,255,255,.5); background: rgba(8,20,30,.5); color: #fff; font: 700 12px system-ui, sans-serif; border-radius: 50%; width: 62px; height: 62px; padding: 2px; z-index: 3; } #tuslar .sec { background: rgba(255,211,90,.9); color: #14222c; }
     #b-ana { right: 18px; bottom: 40px; width: 96px !important; height: 96px !important; font-size: 19px !important; background: rgba(214,70,46,.82) !important; } #b-mod { right: 124px; bottom: 34px; } #b-canta { right: 112px; bottom: 106px; } #b-kos { right: 34px; bottom: 146px; }
+    #ses { position: fixed; right: 118px; bottom: 20px; font: 12px system-ui, sans-serif; padding: 6px 10px; border: 0; border-radius: 8px; background: rgba(8,20,30,.5); color: #fff; cursor: pointer; z-index: 3; }
     #gq { position: fixed; right: 12px; bottom: 20px; font: 12px system-ui, sans-serif; padding: 6px 10px; border: 0; border-radius: 8px; background: rgba(8,20,30,.5); color: #fff; cursor: pointer; z-index: 3; }
     body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .kilitli { cursor: none; }
     @media (pointer: fine) { #joy { display: none; } }
-    @media (pointer: coarse) { #yardim { display: none; } #tuslar { display: block; } #takim { bottom: auto; top: 78px; } #takim img { height: 36px; } #takim small { display: none; } #gq { top: 64px; left: 12px; right: auto; bottom: auto; } #guc, #mucadele { bottom: 214px; } #kart { bottom: auto; top: 84px; transform: translate(-50%, -24px); padding: 10px 12px; } #credit { font-size: 7px !important; left: 8px; right: 8px !important; white-space: nowrap; overflow: hidden; } #canta .ic { margin: 8px; padding: 12px; } #canta .iz { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } #canta .iz img { height: 56px; } }
+    @media (pointer: coarse) { #yardim { display: none; } #tuslar { display: block; } #takim { bottom: auto; top: 78px; } #takim img { height: 36px; } #takim small { display: none; } #gq { top: 64px; left: 12px; right: auto; bottom: auto; } #ses { top: 64px; left: 116px; right: auto; bottom: auto; } #guc, #mucadele { bottom: 214px; } #kart { bottom: auto; top: 84px; transform: translate(-50%, -24px); padding: 10px 12px; } #credit { font-size: 7px !important; left: 8px; right: 8px !important; white-space: nowrap; overflow: hidden; } #canta .ic { margin: 8px; padding: 12px; } #canta .iz { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); } #canta .iz img { height: 56px; } }
     @media (pointer: coarse) and (orientation: landscape) { #guc, #mucadele { bottom: 24px; width: 32vw; } #kart, #kart.ac { left: 8px; top: 98px; width: 37vw; padding: 8px 10px; gap: 8px; transform: none; } #kart h2 { font-size: 18px; } #kart p { font-size: 14px; margin: 0 0 3px; } #kart small { display: none; } #mesaj { top: 8%; } }
     #joy-knob { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 25px; background: rgba(255,255,255,0.55); }
     .lbl { position: fixed; left: 0; top: 0; color: #fff; background: rgba(0,0,0,0.5); padding: 2px 6px; border-radius: 4px; font-size: 12px; pointer-events: none; white-space: nowrap; transform-origin: 0 0; z-index: 1; }
@@ -47,25 +48,26 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-        "./src/main.js": "./src/main.js?v=20261227p",
-        "./src/world.js": "./src/world.js?v=20261227p",
-        "./src/harbour.js": "./src/harbour.js?v=20261227p",
-        "./src/player.js": "./src/player.js?v=20261227p",
-        "./src/rod.js": "./src/rod.js?v=20261227p",
-        "./src/fishing.js": "./src/fishing.js?v=20261227p",
-        "./src/fish3d.js": "./src/fish3d.js?v=20261227p",
-        "./src/gear.js": "./src/gear.js?v=20261227p",
-        "./src/splash.js": "./src/splash.js?v=20261227p",
-        "./src/textures.js": "./src/textures.js?v=20261227p",
-        "./src/materials.js": "./src/materials.js?v=20261227p",
-        "./src/boats.js": "./src/boats.js?v=20261227p",
-        "./src/water.js": "./src/water.js?v=20261227p",
-        "./src/fx.js": "./src/fx.js?v=20261227p"
+        "./src/main.js": "./src/main.js?v=20261227r",
+        "./src/world.js": "./src/world.js?v=20261227r",
+        "./src/harbour.js": "./src/harbour.js?v=20261227r",
+        "./src/player.js": "./src/player.js?v=20261227r",
+        "./src/rod.js": "./src/rod.js?v=20261227r",
+        "./src/fishing.js": "./src/fishing.js?v=20261227r",
+        "./src/fish3d.js": "./src/fish3d.js?v=20261227r",
+        "./src/gear.js": "./src/gear.js?v=20261227r",
+        "./src/splash.js": "./src/splash.js?v=20261227r",
+        "./src/sound.js": "./src/sound.js?v=20261227r",
+        "./src/textures.js": "./src/textures.js?v=20261227r",
+        "./src/materials.js": "./src/materials.js?v=20261227r",
+        "./src/boats.js": "./src/boats.js?v=20261227r",
+        "./src/water.js": "./src/water.js?v=20261227r",
+        "./src/fx.js": "./src/fx.js?v=20261227r"
       }
     }
   </script>
   <script type="module">
-    window.ENEZ_V = '20261227p'; // yeni sürümde importmap ile birlikte artır (önbellek)
+    window.ENEZ_V = '20261227r'; // yeni sürümde importmap ile birlikte artır (önbellek)
     // Hata ayıklama: modül yüklenemezse hatayı ekranda göster
     const showErr = (e) => {
       const el = document.getElementById('hud');
@@ -75,6 +77,6 @@
     window.addEventListener('unhandledrejection', showErr);
     import('./src/main.js').catch(showErr);
   </script>
-  <div id="credit" style="position:fixed;right:8px;bottom:2px;font-size:10px;color:#fff;opacity:.75;z-index:2">Harita: © OpenStreetMap katkıcıları · Yükseklik: Copernicus DEM · Referans: S. Şahin (CC BY 3.0) · Doku: Poly Haven (CC0) · Karakter: MakeHuman (CC0) · Hareket: mocap.cs.cmu.edu (NSF EIA-0196217) · Balık fotoğrafları: Hans Hillewaert, Diego Delso (CC BY-SA 4.0), Citron (CC BY-SA 3.0)</div>
+  <div id="credit" style="position:fixed;right:8px;bottom:2px;font-size:10px;color:#fff;opacity:.75;z-index:2">Harita: © OpenStreetMap katkıcıları · Yükseklik: Copernicus DEM · Referans: S. Şahin (CC BY 3.0) · Doku: Poly Haven (CC0) · Karakter: MakeHuman (CC0) · Hareket: mocap.cs.cmu.edu (NSF EIA-0196217) · Balık fotoğrafları: Hans Hillewaert, Diego Delso (CC BY-SA 4.0), Citron (CC BY-SA 3.0) · Sesler: Wikimedia Commons (assets/ses/CREDITS.json)</div>
 </body>
 </html>
