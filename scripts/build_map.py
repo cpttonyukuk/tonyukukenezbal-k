@@ -21,7 +21,9 @@ import requests
 
 # min_lon, min_lat, max_lon, max_lat (yaklaşık, doğrulanacak)
 BBOX = (25.95, 40.60, 26.35, 40.85)
-GRID = 256  # yükseklik ızgarası: GRID x GRID
+GRID = 512  # genel yükseklik ızgarası (yaklaşık 60 m aralık)
+PATCH_GRID = 128  # konum çevresi: ince ızgara
+PATCH_HALF_M = 1600  # konum merkezinden her yöne (m), yaklaşık 25 m aralık
 OUT = os.path.join("data", "enez-map.json")
 OVERPASS = "https://overpass-api.de/api/interpreter"
 MAX_MB = 5.0
@@ -36,14 +38,14 @@ def dem_tile_url(lat0, lon0):
     )
 
 
-def fetch_dem():
-    lons = np.linspace(BBOX[0], BBOX[2], GRID)
-    lats = np.linspace(BBOX[3], BBOX[1], GRID)  # kuzeyden güneye
+def fetch_dem(bbox=BBOX, size=GRID):
+    lons = np.linspace(bbox[0], bbox[2], size)
+    lats = np.linspace(bbox[3], bbox[1], size)  # kuzeyden güneye
     LON, LAT = np.meshgrid(lons, lats)
-    grid = np.zeros((GRID, GRID), dtype=np.float64)
+    grid = np.zeros((size, size), dtype=np.float64)
 
-    for la in range(math.floor(BBOX[1]), math.ceil(BBOX[3])):
-        for lo in range(math.floor(BBOX[0]), math.ceil(BBOX[2])):
+    for la in range(math.floor(bbox[1]), math.ceil(bbox[3])):
+        for lo in range(math.floor(bbox[0]), math.ceil(bbox[2])):
             mask = (LAT >= la) & (LAT < la + 1) & (LON >= lo) & (LON < lo + 1)
             if not mask.any():
                 continue
@@ -77,6 +79,25 @@ def building_height(tags):
         return DEFAULT_BUILDING_H
 
 
+def fetch_patches():
+    """Dört konumun çevresi için ince yükseklik ızgaraları."""
+    with open(os.path.join("data", "locations.json"), encoding="utf-8") as f:
+        locs = json.load(f)["locations"]
+    out = []
+    for loc in locs:
+        dlat = PATCH_HALF_M / 110574
+        dlon = PATCH_HALF_M / (111320 * math.cos(math.radians(loc["lat"])))
+        bbox = (loc["lon"] - dlon, loc["lat"] - dlat, loc["lon"] + dlon, loc["lat"] + dlat)
+        dem = fetch_dem(bbox, PATCH_GRID)
+        out.append({
+            "id": loc["id"],
+            "bbox": [round(v, 6) for v in bbox],
+            "grid": PATCH_GRID,
+            "dem_m": np.round(dem, 1).ravel().tolist(),
+        })
+    return out
+
+
 def fetch_osm():
     s, w, n, e = BBOX[1], BBOX[0], BBOX[3], BBOX[2]
     query = f"""[out:json][timeout:180];
@@ -86,6 +107,10 @@ def fetch_osm():
   way["natural"="coastline"]({s},{w},{n},{e});
   way["waterway"~"^(river|stream|canal)$"]({s},{w},{n},{e});
   way["natural"="water"]({s},{w},{n},{e});
+  way["man_made"~"^(pier|breakwater|groyne|quay|lighthouse)$"]({s},{w},{n},{e});
+  way["natural"~"^(beach|wood|scrub|wetland|sand)$"]({s},{w},{n},{e});
+  way["landuse"~"^(forest|farmland|residential|harbour|industrial)$"]({s},{w},{n},{e});
+  way["leisure"="marina"]({s},{w},{n},{e});
 );
 out geom;"""
     headers = {
@@ -95,11 +120,11 @@ out geom;"""
     r = requests.post(OVERPASS, data={"data": query}, headers=headers, timeout=300)
     r.raise_for_status()
 
-    feats = {"roads": [], "buildings": [], "coast": [], "water": []}
+    feats = {"roads": [], "buildings": [], "coast": [], "water": [], "harbour": [], "areas": []}
     for el in r.json().get("elements", []):
         if el.get("type") != "way" or "geometry" not in el:
             continue
-        pts = [[round(p["lon"], 4), round(p["lat"], 4)] for p in el["geometry"]]
+        pts = [[round(p["lon"], 6), round(p["lat"], 6)] for p in el["geometry"]]
         tags = el.get("tags", {})
         if "highway" in tags:
             feats["roads"].append(pts)
@@ -108,14 +133,20 @@ out geom;"""
             feats.setdefault("building_h", []).append(building_height(tags))
         elif tags.get("natural") == "coastline":
             feats["coast"].append(pts)
-        else:
+        elif "man_made" in tags or tags.get("leisure") == "marina":
+            feats["harbour"].append({"kind": tags.get("man_made", "marina"), "pts": pts})
+        elif "waterway" in tags or tags.get("natural") == "water":
             feats["water"].append(pts)
+        else:
+            kind = tags.get("natural") or tags.get("landuse")
+            feats["areas"].append({"kind": kind, "pts": pts})
     return feats
 
 
 def main():
     print("Yükseklik verisi (Copernicus DEM) indiriliyor...")
     dem = fetch_dem()
+    patches = fetch_patches()
 
     print("Harita verisi (OpenStreetMap) indiriliyor...")
     feats = fetch_osm()
@@ -128,6 +159,7 @@ def main():
         "bbox": BBOX,
         "grid": GRID,
         "dem_m": np.round(dem).astype(int).ravel().tolist(),
+        "patches": patches,
         "features": {k: v for k, v in feats.items()},
     }
 
