@@ -33,17 +33,17 @@
       "imports": {
         "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
         "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-        "./src/main.js": "./src/main.js?v=20261227a",
-        "./src/world.js": "./src/world.js?v=20261227a",
-        "./src/harbour.js": "./src/harbour.js?v=20261227a",
-        "./src/player.js": "./src/player.js?v=20261227a",
-        "./src/fishing.js": "./src/fishing.js?v=20261227a",
-        "./src/textures.js": "./src/textures.js?v=20261227a"
+        "./src/main.js": "./src/main.js?v=20261227c",
+        "./src/world.js": "./src/world.js?v=20261227c",
+        "./src/harbour.js": "./src/harbour.js?v=20261227c",
+        "./src/player.js": "./src/player.js?v=20261227c",
+        "./src/fishing.js": "./src/fishing.js?v=20261227c",
+        "./src/textures.js": "./src/textures.js?v=20261227c"
       }
     }
   </script>
   <script type="module">
-    window.ENEZ_V = '20261227a'; // yeni sürümde importmap ile birlikte artır (önbellek)
+    window.ENEZ_V = '20261227c'; // yeni sürümde importmap ile birlikte artır (önbellek)
     // Hata ayıklama: modül yüklenemezse hatayı ekranda göster
     const showErr = (e) => {
       const el = document.getElementById('hud');
@@ -53,6 +53,6 @@
     window.addEventListener('unhandledrejection', showErr);
     import('./src/main.js').catch(showErr);
   </script>
-  <div id="credit" style="position:fixed;right:8px;bottom:2px;font-size:10px;color:#fff;opacity:.75;z-index:2">Harita: © OpenStreetMap katkıcıları · Yükseklik: Copernicus DEM</div>
+  <div id="credit" style="position:fixed;right:8px;bottom:2px;font-size:10px;color:#fff;opacity:.75;z-index:2">Harita: © OpenStreetMap katkıcıları · Yükseklik: Copernicus DEM · Referans: S. Şahin (CC BY 3.0)</div>
 </body>
 </html>

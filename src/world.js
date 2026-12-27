@@ -77,7 +77,7 @@ export function createWorld(scene, map) {
   let cur = null;
   const slabs = []; // düz beton alanlar (rıhtım)
   const solids = []; // geçilemeyen çokgenler
-  const world = { coast, buildings, slabs, solids, mats, current: () => cur && cur.id };
+  const world = { spawns: {}, coast, buildings, slabs, solids, mats, current: () => cur && cur.id };
 
   world.isWater = (x, z) => {
     if (slabs.some((s) => inside(s, x, z))) return false;
@@ -142,6 +142,7 @@ export function createWorld(scene, map) {
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
       const i = r * n + c, x = p.x0 + (c / SEG) * (p.x1 - p.x0), z = p.z0 + (r / SEG) * (p.z1 - p.z0), k = land(c * q, r * q), e = Math.max(p.at(x, z), 1.3);
       const w = clamp((k - 0.5) * 2, -1, 1); H[i] = w < 0 ? w * 4 : e * Math.sqrt(w);
+      if (H[i] > 0.9 && slabs.some((s) => inside(s, x, z) || inside(s, x + 8, z) || inside(s, x - 8, z) || inside(s, x, z + 8) || inside(s, x, z - 8))) H[i] = slabs.some((s) => inside(s, x, z)) ? 0.9 : Math.min(H[i], 1.35); // beton altında kal
       pos.set([x, H[i], z], i * 3); uv.set([x / 9, z / 9], i * 2);
       const kd = kind[Math.min(r * q, MASK - 1) * MASK + Math.min(c * q, MASK - 1)]; let C = COL[KINDS[(kd || KINDS.length) - 1]];
       const wide = land(c * q, r * q, 18), sand = clamp((0.97 - wide) * 5, 0, 1) * (e < 4 ? 1 : 0), v = 0.9 + Math.random() * 0.2;
@@ -226,7 +227,8 @@ export function createWorld(scene, map) {
     ];
   }
   // En yakın yürünebilir nokta ve oradan denize bakış yönü
-  world.spawnNear = (x, z) => {
+  world.spawnNear = (x, z, id) => {
+    if (world.spawns[id]) return world.spawns[id];
     for (let r = 0; r < 500; r += 3) for (let a = 0; a < 24; a++) {
       const px = x + Math.cos((a / 24) * 6.283) * r, pz = z + Math.sin((a / 24) * 6.283) * r;
       if (world.isWater(px, pz) || world.blocked(px, pz) || [0, 1, 2, 3].some((k) => world.isWater(px + [2, -2, 0, 0][k], pz + [0, 0, 2, -2][k]))) continue;

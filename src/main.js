@@ -12,13 +12,13 @@ const hud = document.getElementById('hud');
 const mobile = matchMedia('(pointer: coarse)').matches;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xc3d4de, 900, 14000);
+scene.fog = new THREE.Fog(0xa9c4d8, 1500, 16000);
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, 30000);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.62;
+renderer.toneMappingExposure = 0.5;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -27,12 +27,12 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 // Gökyüzü, güneş, yansıma
 const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(215));
 const sky = new Sky(); sky.scale.setScalar(25000);
-Object.entries({ turbidity: 3, rayleigh: 1.1, mieCoefficient: 0.004, mieDirectionalG: 0.8 }).forEach(([k, v]) => { sky.material.uniforms[k].value = v; });
+Object.entries({ turbidity: 1.6, rayleigh: 1.7, mieCoefficient: 0.004, mieDirectionalG: 0.8 }).forEach(([k, v]) => { sky.material.uniforms[k].value = v; });
 sky.material.uniforms.sunPosition.value.copy(sunDir);
 const envScene = new THREE.Scene(); envScene.add(sky);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 0.1, 30000).texture;
 scene.add(sky);
-const sun = new THREE.DirectionalLight(0xffe6c4, 4.6);
+const sun = new THREE.DirectionalLight(0xffe2ba, 5.4);
 sun.castShadow = true; sun.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
@@ -40,7 +40,7 @@ scene.add(sun, sun.target);
 
 // Deniz
 const wn = waterNormal(); wn.repeat.setScalar(2600);
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(50000, 50000), new THREE.MeshStandardMaterial({ color: 0x12424a, roughness: 0.16, metalness: 0.05, normalMap: wn, normalScale: new THREE.Vector2(0.38, 0.38) }));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(50000, 50000), new THREE.MeshStandardMaterial({ color: 0x0e3a4c, roughness: 0.16, metalness: 0.05, normalMap: wn, normalScale: new THREE.Vector2(0.38, 0.38) }));
 sea.rotation.x = -Math.PI / 2; sea.receiveShadow = true; scene.add(sea);
 
 const unlocked = new Set();
@@ -72,7 +72,7 @@ async function load() {
   const setHere = (l) => { here = l; hud.textContent = l ? `Enez — ${l.name}` : 'Enez'; if (fishing) fishing.onLocationChange(); };
   function go(it) {
     world.setLocation(it.l.id);
-    const s = world.spawnNear(it.x, it.z);
+    const s = world.spawnNear(it.x, it.z, it.l.id);
     player.setPosition(s.x, s.z, s.yaw); setHere(it.l);
   }
   fishing = initFishing({ THREE, scene, world, fishData, locations: locs, getLocation: () => here, player, setHud: (t) => { hud.textContent = `Enez — ${t}`; },

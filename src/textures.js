@@ -67,10 +67,17 @@ export const flag = () => canvas(384, 256, (g) => {
   }
   g.fill();
 }, { repeat: false });
-export const sign = (text, bg = '#0f4c81') => canvas(1024, 128, (g, w, h) => {
-  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = '#fff';
+export const sign = (text, bg = '#0f4c81', fg = '#fff') => canvas(1024, 128, (g, w, h) => {
+  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg;
   g.font = 'bold 70px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, w / 2, h / 2 + 4, w - 40);
+}, { repeat: false });
+export const gateSign = () => canvas(2048, 205, (g, w, h) => {
+  g.fillStyle = '#1d2a6b'; g.fillRect(0, 0, w, h);
+  const f = flag().image; g.drawImage(f, 90, 38, 194, 129); g.drawImage(f, w - 284, 38, 194, 129);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 50px system-ui, sans-serif'; g.fillText('TÜRKİYE CUMHURİYETİ', w / 2, 52);
+  g.font = '900 88px system-ui, sans-serif'; g.fillText('ENEZ DENİZ HUDUT KAPISI', w / 2, 134, 1380);
 }, { repeat: false });
 // Dikişsiz dalga normal haritası
 export const waterNormal = () => {
