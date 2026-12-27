@@ -1,9 +1,37 @@
 {
-  "_not": "Koordinatlar yaklaşık; harita işlemesinden önce doğrulanacak.",
+  "_not": "Koordinatlar kullanıcı tarafından Google Maps'ten alındı (yaklaşık).",
   "locations": [
-    { "id": "enez-limani", "name": "Enez Limanı", "lat": 40.7228, "lon": 26.0773, "unlockedByDefault": true, "order": 1 },
-    { "id": "meric-deltasi", "name": "Meriç Deltası", "lat": 40.8150, "lon": 26.2000, "unlockedByDefault": false, "order": 2 },
-    { "id": "enez-altinkum", "name": "Enez Altınkum Sahili", "lat": 40.6700, "lon": 26.0200, "unlockedByDefault": false, "order": 3 },
-    { "id": "enez-yarlar", "name": "Enez Yarlar", "lat": 40.7600, "lon": 26.1100, "unlockedByDefault": false, "order": 4 }
+    {
+      "id": "enez-limani",
+      "name": "Enez Limanı",
+      "lat": 40.696006,
+      "lon": 26.052922,
+      "unlockedByDefault": true,
+      "order": 1
+    },
+    {
+      "id": "meric-deltasi",
+      "name": "Meriç Deltası",
+      "lat": 40.72831,
+      "lon": 26.078002,
+      "unlockedByDefault": false,
+      "order": 2
+    },
+    {
+      "id": "enez-altinkum",
+      "name": "Enez Altınkum Sahili",
+      "lat": 40.690941,
+      "lon": 26.056633,
+      "unlockedByDefault": false,
+      "order": 3
+    },
+    {
+      "id": "enez-yarlar",
+      "name": "Enez Yarlar",
+      "lat": 40.607562,
+      "lon": 26.091259,
+      "unlockedByDefault": false,
+      "order": 4
+    }
   ]
 }
