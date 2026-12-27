@@ -1,10 +1,12 @@
-// Balık tutma mantığı: olta atma, ısırık bekleme, kanca atma, ilerleme.
+// Balık tutma: olta atma, ısırık, kanca, çekme ve konum ilerlemesi.
 // Kurallar data/fish.json'dan okunur. Tutulan türler tarayıcıda saklanır.
 
 const PROGRESS_KEY = 'enez-balik-caught';
 const SEA_LEVEL_MAX = 0.5; // bu yüksekliğin altı deniz kabul edilir
+const CAST_DISTANCES = [80, 60, 100]; // karakterin baktığı yönde denize mesafe (m)
 const BITE_WAIT = [3, 7]; // saniye
 const HOOK_WINDOW = 1.2; // saniye
+const REEL_TIME = 1.6; // saniye
 
 const RIG_NAMES = {
   'hafif-olta': 'Hafif olta',
@@ -19,15 +21,23 @@ const BAIT_NAMES = {
   'ekmek-hamuru': 'Ekmek hamuru',
 };
 
-export function initFishing({ THREE, scene, renderer, toXZ, toLonLat, sample, fishData, locations, getLocation, unlock, setHud }) {
+export function initFishing({ THREE, scene, sample, toLonLat, fishData, locations, getLocation, player, unlock, setHud }) {
   const fish = fishData.fish;
   const rigs = [...new Set(fish.map((f) => f.rig))];
   const baits = [...new Set(fish.flatMap((f) => f.baits))];
 
   const caught = loadCaught();
-  let state = 'idle'; // idle | waiting | biting | done
-  let timer = null;
+  let state = 'idle'; // idle | waiting | biting | reeling
+  let fishT = 0;
+  let biteAt = 0;
+  let deadline = 0;
+  let candidates = [];
+  let pendingPick = null;
   let bobber = null;
+  let line = null;
+  const linePos = new Float32Array(6);
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
 
   // Panel
   const panel = document.createElement('div');
@@ -47,21 +57,21 @@ export function initFishing({ THREE, scene, renderer, toXZ, toLonLat, sample, fi
   rigs.forEach((r) => rigSel.add(new Option(RIG_NAMES[r] || r, r)));
   baits.forEach((b) => baitSel.add(new Option(BAIT_NAMES[b] || b, b)));
 
-  function status(text) {
-    statusEl.textContent = text;
-  }
+  const status = (text) => { statusEl.textContent = text; };
 
-  function currentLoc() {
-    return getLocation();
-  }
+  const isWater = (x, z) => {
+    const [lon, lat] = toLonLat(x, z);
+    return sample(lon, lat) <= SEA_LEVEL_MAX;
+  };
 
-  function fishHere(loc) {
-    return fish.filter((f) => f.locations.includes(loc.id));
-  }
+  const fishHere = (loc) => fish.filter((f) => f.locations.includes(loc.id));
 
   function renderProgress() {
-    const loc = currentLoc();
-    if (!loc) return;
+    const loc = getLocation();
+    if (!loc) {
+      progressEl.innerHTML = '';
+      return;
+    }
     const here = fishHere(loc);
     const done = caught[loc.id] || [];
     const names = here.map((f) => `${done.includes(f.id) ? '✔' : '•'} ${f.name}`).join('<br>');
@@ -84,90 +94,106 @@ export function initFishing({ THREE, scene, renderer, toXZ, toLonLat, sample, fi
     }
   }
 
-  // Olta noktası: konumun etrafında denize bakan bir nokta
-  function findCastPoint(loc) {
-    const [cx, cz] = toXZ(loc.lon, loc.lat);
-    for (let i = 0; i < 80; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const dist = 60 + Math.random() * 180;
-      const x = cx + Math.cos(ang) * dist;
-      const z = cz + Math.sin(ang) * dist;
-      const [lon, lat] = toLonLat(x, z);
-      if (sample(lon, lat) <= SEA_LEVEL_MAX) return new THREE.Vector3(x, 1.5, z);
-    }
-    return null;
-  }
-
-  function removeBobber() {
+  function removeGear() {
     if (bobber) {
       scene.remove(bobber);
       bobber.geometry.dispose();
       bobber.material.dispose();
       bobber = null;
     }
+    if (line) {
+      scene.remove(line);
+      line.material.dispose();
+      line = null;
+    }
+  }
+
+  function reset() {
+    removeGear();
+    state = 'idle';
+    candidates = [];
+    pendingPick = null;
+    player.setFishing(false);
+    player.setBite(false);
+    player.setReeling(false);
+    castBtn.textContent = 'Olta at';
+  }
+
+  function cancel(msg) {
+    reset();
+    status(msg || 'İptal edildi.');
   }
 
   function cast() {
     if (state !== 'idle') return;
-    const loc = currentLoc();
-    if (!loc) return;
+    const loc = getLocation();
+    if (!loc) {
+      status('Balık tutmak için bir konuma yaklaş.');
+      return;
+    }
     const rig = rigSel.value;
     const bait = baitSel.value;
-
-    // Bu yem ve olta ile bu konumda ısıracak balık var mı?
-    const candidates = fishHere(loc).filter((f) => f.rig === rig && f.baits.includes(bait));
+    candidates = fishHere(loc).filter((f) => f.rig === rig && f.baits.includes(bait));
     if (candidates.length === 0) {
       status('Bu yem ve olta ile bu konumda balık yok. Başka bir kombinasyon dene.');
       return;
     }
 
-    const point = findCastPoint(loc);
+    // Karakterin baktığı yönde ilk suya düşen nokta
+    const pos = player.getPosition();
+    const fwd = player.getForward();
+    let point = null;
+    for (const d of CAST_DISTANCES) {
+      const x = pos.x + fwd.x * d;
+      const z = pos.z + fwd.z * d;
+      if (isWater(x, z)) {
+        point = { x, z };
+        break;
+      }
+    }
     if (!point) {
-      status('Denize doğru atılacak bir yer bulunamadı. Kıyıya biraz daha yaklaş.');
+      status('Önündeki su yok. Denize doğru dön.');
       return;
     }
 
-    removeBobber();
     bobber = new THREE.Mesh(
-      new THREE.SphereGeometry(4, 12, 8),
+      new THREE.SphereGeometry(0.35, 12, 8),
       new THREE.MeshBasicMaterial({ color: 0xef4444 })
     );
-    bobber.position.copy(point);
+    bobber.position.set(point.x, 0.5, point.z);
     scene.add(bobber);
+    line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff }));
+    scene.add(line);
 
+    player.cast();
+    player.setFishing(true);
     state = 'waiting';
-    castBtn.disabled = true;
-    const wait = BITE_WAIT[0] + Math.random() * (BITE_WAIT[1] - BITE_WAIT[0]);
+    biteAt = fishT + BITE_WAIT[0] + Math.random() * (BITE_WAIT[1] - BITE_WAIT[0]);
+    castBtn.textContent = 'İptal';
     status('Olta suda, bekleniyor…');
-    timer = setTimeout(() => bite(candidates), wait * 1000);
   }
 
-  function bite(candidates) {
+  function bite() {
     state = 'biting';
+    player.setBite(true);
+    deadline = fishT + HOOK_WINDOW;
     status('Balık vurdu! Tıkla veya Boşluk’a bas.');
-    timer = setTimeout(() => {
-      if (state !== 'biting') return;
-      finish(null);
-      status('Balık kaçtı.');
-    }, HOOK_WINDOW * 1000);
-    biteCandidates = candidates;
   }
-
-  let biteCandidates = [];
 
   function hook() {
     if (state !== 'biting') return;
-    clearTimeout(timer);
-    const pick = biteCandidates[Math.floor(Math.random() * biteCandidates.length)];
-    finish(pick);
+    pendingPick = candidates[Math.floor(Math.random() * candidates.length)];
+    state = 'reeling';
+    player.setBite(false);
+    player.setReeling(true);
+    deadline = fishT + REEL_TIME;
+    status('Çekiliyor…');
   }
 
-  function finish(pick) {
-    clearTimeout(timer);
-    removeBobber();
-    state = 'idle';
-    castBtn.disabled = false;
-    const loc = currentLoc();
+  function finish() {
+    const pick = pendingPick;
+    const loc = getLocation();
+    reset();
     if (pick && loc) {
       caught[loc.id] = [...new Set([...(caught[loc.id] || []), pick.id])];
       saveCaught();
@@ -195,25 +221,59 @@ export function initFishing({ THREE, scene, renderer, toXZ, toLonLat, sample, fi
     }
   }
 
-  castBtn.addEventListener('click', cast);
-  renderer.domElement.addEventListener('pointerdown', hook);
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') {
-      e.preventDefault();
-      if (state === 'biting') hook();
-      else if (state === 'idle') cast();
+  // Her karede: zamanlayıcılar, şamandıra hareketi, olta çizgisi
+  function update(dt) {
+    fishT += dt;
+    if (state === 'waiting' && fishT >= biteAt) bite();
+    else if (state === 'biting' && fishT >= deadline) cancel('Balık kaçtı.');
+    else if (state === 'reeling' && fishT >= deadline) finish();
+
+    if (!bobber) return;
+    const home = player.getPosition();
+    if (state === 'reeling') {
+      bobber.position.x += (home.x - bobber.position.x) * dt * 2;
+      bobber.position.z += (home.z - bobber.position.z) * dt * 2;
     }
+    let y = 0.5 + Math.sin(fishT * 2) * 0.08;
+    if (state === 'biting') y -= 0.4 + Math.abs(Math.sin(fishT * 14)) * 0.2;
+    bobber.position.y = y;
+
+    const tip = player.getRodTip(new THREE.Vector3());
+    linePos[0] = tip.x;
+    linePos[1] = tip.y;
+    linePos[2] = tip.z;
+    linePos[3] = bobber.position.x;
+    linePos[4] = bobber.position.y;
+    linePos[5] = bobber.position.z;
+    lineGeo.attributes.position.needsUpdate = true;
+  }
+
+  castBtn.addEventListener('click', () => {
+    if (state === 'idle') cast();
+    else if (state === 'waiting') cancel('İptal edildi.');
+    else if (state === 'biting') hook();
+  });
+  // Kamera sürüklemesi de ısırıkta kancaya sayılır
+  renderer_dom().addEventListener('pointerdown', hook);
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space') return;
+    e.preventDefault();
+    if (state === 'idle') cast();
+    else if (state === 'waiting') cancel('İptal edildi.');
+    else if (state === 'biting') hook();
   });
 
-  // Konum değişince ilerleme ve durum güncellenir
   renderProgress();
   return {
+    update,
+    isBusy: () => state !== 'idle',
     onLocationChange() {
-      if (state !== 'biting' && state !== 'waiting') {
-        removeBobber();
-        status('');
-      }
+      if (state === 'idle') status('');
       renderProgress();
     },
   };
+
+  function renderer_dom() {
+    return document.querySelector('canvas');
+  }
 }

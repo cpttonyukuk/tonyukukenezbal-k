@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { initFishing } from './fishing.js';
+import { createPlayer } from './player.js';
 
 // Harita verisi bir kez yüklenir (data/enez-map.json). Birim: metre.
 const CENTER_LAT = 40.725;
@@ -9,10 +9,12 @@ const M_LAT = 110574;
 const M_LON = 111320 * Math.cos((CENTER_LAT * Math.PI) / 180);
 const SEA_CLAMP = -3; // deniz tabanı bu değerin altına inmez
 const DEFAULT_BUILDING_H = 6;
+const NEAR_LOCATION_M = 700; // bu mesafede bir açık konum "bulunduğun konum" sayılır
 
 const hud = document.getElementById('hud');
 const toXZ = (lon, lat) => [(lon - CENTER_LON) * M_LON, -(lat - CENTER_LAT) * M_LAT];
 const toLonLat = (x, z) => [CENTER_LON + x / M_LON, CENTER_LAT - z / M_LAT];
+
 let currentLocation = null;
 let onLocationSelected = () => {};
 
@@ -27,18 +29,11 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.maxPolarAngle = Math.PI * 0.49; // kamera zemin altına inmesin
-controls.minDistance = 80;
-controls.maxDistance = 40000;
-
 scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.2);
 sun.position.set(-3000, 6000, 4000);
 scene.add(sun);
 
-// Deniz seviyesi
 const sea = new THREE.Mesh(
   new THREE.PlaneGeometry(60000, 60000),
   new THREE.MeshLambertMaterial({ color: 0x1b5f8a })
@@ -174,8 +169,7 @@ function buildingLayer(rings, heights, sample) {
   return new THREE.Mesh(g, mat);
 }
 
-// Konum işaretleri, etiketler ve kilitler.
-// Kilit durumu tarayıcıda saklanır (yeni oyuncu: yalnızca açık gelen konumlar açık).
+// Kilitler: açık konumlar tarayıcıda saklanır
 const UNLOCK_KEY = 'enez-balik-unlocked';
 const UNLOCKED_LOCKS = new Set();
 
@@ -194,11 +188,12 @@ function saveUnlocked() {
   try {
     localStorage.setItem(UNLOCK_KEY, JSON.stringify([...UNLOCKED_LOCKS]));
   } catch (_) {
-    // depolama kullanılamıyorsa kilitler oturum boyunca geçerli kalır
+    // depolama yoksa kilitler oturum boyunca geçerli kalır
   }
 }
 
-function addLocations(locs, sample) {
+// Konum işaretleri, etiketler, hızlı geçiş düğmeleri ve kilitler
+function addLocations(locs, sample, player, isBusy) {
   const bar = document.createElement('div');
   bar.id = 'locs';
   document.body.appendChild(bar);
@@ -238,16 +233,15 @@ function addLocations(locs, sample) {
     }
   }
 
+  // Hızlı geçiş: karakteri konuma ışınlar (balık tutarken kullanılamaz)
   function flyTo(it) {
+    if (isBusy()) return;
+    player.setPosition(it.target.x, it.target.z);
     currentLocation = it.l;
     onLocationSelected();
-    controls.target.copy(it.target);
-    camera.position.copy(it.target).add(new THREE.Vector3(0, 600, 900));
-    controls.update();
     hud.textContent = `Enez Haritası — ${it.l.name}`;
   }
 
-  // Oyun mantığı (tutma tamamlanınca) bu fonksiyonu çağırarak sıradaki konumu açacak.
   function unlock(id) {
     UNLOCKED_LOCKS.add(id);
     saveUnlocked();
@@ -256,11 +250,24 @@ function addLocations(locs, sample) {
   window.enezUnlock = unlock; // geçici: konsoldan test için
 
   refreshLocks();
-  const start = items.find((it) => UNLOCKED_LOCKS.has(it.l.id)) || items[0];
-  flyTo(start);
 
   return {
     unlock,
+    // Karakter, açık bir konumun yakınındaysa o konumu döndürür
+    nearest() {
+      const p = player.getPosition();
+      let best = null;
+      let bd = NEAR_LOCATION_M;
+      for (const it of items) {
+        if (!UNLOCKED_LOCKS.has(it.l.id)) continue;
+        const d = Math.hypot(p.x - it.target.x, p.z - it.target.z);
+        if (d <= bd) {
+          bd = d;
+          best = it.l;
+        }
+      }
+      return best;
+    },
     update() {
       for (const it of items) {
         const p = it.target.clone();
@@ -294,32 +301,60 @@ async function load() {
   scene.add(buildTerrain(map));
 
   const f = map.features;
-  const water = lineLayer(f.water, sample, 2, 0x7dd3fc);
-  const roads = lineLayer(f.roads, sample, 2, 0x555555);
-  const coast = lineLayer(f.coast, sample, 2, 0x1d4ed8);
-  for (const layer of [water, roads, coast]) if (layer) scene.add(layer);
+  for (const layer of [
+    lineLayer(f.water, sample, 2, 0x7dd3fc),
+    lineLayer(f.roads, sample, 2, 0x555555),
+    lineLayer(f.coast, sample, 2, 0x1d4ed8),
+  ]) {
+    if (layer) scene.add(layer);
+  }
   scene.add(buildingLayer(f.buildings, f.building_h || [], sample));
 
   loadUnlocked(locs);
-  const markers = addLocations(locs, sample);
-  const fishing = initFishing({
+  const startLoc = locs.find((l) => UNLOCKED_LOCKS.has(l.id)) || locs[0];
+  const [sx, sz] = toXZ(startLoc.lon, startLoc.lat);
+
+  let fishing = null;
+  const player = createPlayer({
     THREE,
     scene,
+    camera,
     renderer,
-    toXZ,
-    toLonLat,
     sample,
+    toLonLat,
+    start: { x: sx, z: sz },
+  });
+  const markers = addLocations(locs, sample, player, () => (fishing ? fishing.isBusy() : false));
+
+  fishing = initFishing({
+    THREE,
+    scene,
+    sample,
+    toLonLat,
     fishData,
     locations: locs,
     getLocation: () => currentLocation,
+    player,
     unlock: markers.unlock,
     setHud: (t) => { hud.textContent = `Enez Haritası — ${t}`; },
   });
   onLocationSelected = () => fishing.onLocationChange();
 
+  currentLocation = startLoc;
+  onLocationSelected();
+  hud.textContent = `Enez Haritası — ${startLoc.name}`;
+
+  const clock = new THREE.Clock();
   function animate() {
     requestAnimationFrame(animate);
-    controls.update();
+    const dt = Math.min(clock.getDelta(), 0.05);
+    player.update(dt);
+    fishing.update(dt);
+    const near = markers.nearest();
+    if (near !== currentLocation && !fishing.isBusy()) {
+      currentLocation = near;
+      onLocationSelected();
+    }
     markers.update();
     renderer.render(scene, camera);
   }
@@ -328,10 +363,9 @@ async function load() {
 
 load().catch(() => {
   hud.textContent = 'Harita yüklenemedi. Sayfayı bir sunucu üzerinden aç (ör. python -m http.server).';
-  const animate = () => {
-    requestAnimationFrame(animate);
-    controls.update();
+  const render = () => {
+    requestAnimationFrame(render);
     renderer.render(scene, camera);
   };
-  animate();
+  render();
 });
