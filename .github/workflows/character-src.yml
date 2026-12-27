@@ -24,7 +24,7 @@ jobs:
       - run: pip install requests pillow
       - env:
           PARTS: ${{ inputs.parts }}
-        run: if [ "${{ inputs.kind }}" = "balik" ]; then python scripts/fetch_fish_src.py "$PARTS"; else python scripts/fetch_character_src.py $PARTS; fi
+        run: if [ "${{ inputs.kind }}" = "ses" ]; then sudo apt-get install -yq ffmpeg >/dev/null; python scripts/fetch_sound_src.py "$PARTS"; elif [ "${{ inputs.kind }}" = "balik" ]; then python scripts/fetch_fish_src.py "$PARTS"; else python scripts/fetch_character_src.py $PARTS; fi
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
